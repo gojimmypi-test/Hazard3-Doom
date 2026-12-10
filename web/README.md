@@ -267,6 +267,31 @@ phosphor treatment. No web font is downloaded. If an IBM/VGA or VT220-style font
 is already installed locally it is preferred; otherwise the page falls back to
 Lucida Console / Courier New / monospace.
 
+## ULX4M and ULX5M-GS USB DFU detection
+
+The separate **FPGA USB DFU** panel provides read-only detection for ULX4M-LD,
+ULX4M-LS and ULX5M-GS. Select the board, enter the installed bootloader's DFU
+mode, then click **Connect and probe USB DFU**. Both board families use
+`1d50:614b`; the browser checks the DFU-mode interface and product descriptor,
+but these descriptors alone do not establish hardware identity.
+
+For ULX4M, ordinary DFU exposes alternate 0 for the user image. The probe
+rejects the bootloader-upgrade alternate 5. For ULX5M-GS, the existing read-only
+vendor status request distinguishes the golden FWTN primary from the opt-in
+FWTF secondary writer. An unrecognized response or product descriptor is not
+treated as successful identification.
+
+The browser does not send DFU downloads, erase commands, detach requests or
+reconfiguration commands. Use the established native programming tools and
+board-specific documentation for image installation. The existing ULX3S
+WebUSB JTAG flasher and UART uploaders are unchanged.
+
+Run the offline descriptor and profile tests from the repository root:
+
+```bash
+node web/tests/test-dfu-probe.js
+```
+
 ## FPGA web flasher
 
 The page now includes a collapsible **FPGA web flasher** in the Serial connection panel. It is independent of the Hazard3 UART terminal: the UART continues to use Web Serial and the external USB-to-UART adapter, while FPGA programming uses WebUSB and the ULX3S `US1` FT231X interface.
