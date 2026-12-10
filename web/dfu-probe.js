@@ -28,11 +28,8 @@ function describeGateMateProfile(data) {
     return signature;
 }
 
-if (typeof module !== "undefined" && module.exports) {
-    module.exports = {describeDfu, describeGateMateProfile};
-}
-
-if (typeof document !== "undefined") {
+// The offline browser tests load these same helpers without the device panel.
+if (document.getElementById("dfuBoard")) {
     const board = document.getElementById("dfuBoard");
     const probe = document.getElementById("dfuProbeButton");
     const status = document.getElementById("dfuProbeStatus");
