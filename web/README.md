@@ -286,11 +286,11 @@ reconfiguration commands. Use the established native programming tools and
 board-specific documentation for image installation. The existing ULX3S
 WebUSB JTAG flasher and UART uploaders are unchanged.
 
-Run the offline descriptor and profile tests from the repository root:
-
-```bash
-node web/tests/test-dfu-probe.js
-```
+Run the offline descriptor and profile tests with the same local HTTP server
+used for the Device Tool (see Run locally). Open
+`http://localhost:8000/tests/test-dfu-probe.html` in Chrome or Edge (adjust
+the port if needed). The expected summary is `8 passed, 0 failed`.
+No USB device, Node.js, npm or additional test packages are required.
 
 ## FPGA web flasher
 
