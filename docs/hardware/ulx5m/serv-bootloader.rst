@@ -142,6 +142,45 @@ outside the build tree before cleaning. On failure stop; no automatic retry or r
 is performed by the factory installer. Recovery requires separate analysis
 and authorization. Do not use Python -O.
 
+Hybrid bootstrap for an erased board
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Use this separate qualification path on a designated blank board if
+the SRAM-primary route is unavailable. Keep the existing ``install``
+workflow where SRAM configuration succeeds. On a provisioned board,
+use ``enter-dfu``, ``claim`` and the USB maintenance stages. Never erase
+a provisioned board to qualify this path.
+
+#. Run the packaged ``preflight`` offline. With the designated blank
+   board attached, set SW1 ON/ON before power-up. Use Tigard and
+   openFPGALoader v1.2.0.
+#. Run ``factory-install-ulx5m-bootloader.py bootstrap-blank``. It checks
+   the pinned primary, JTAG identity and AT25QL321 JEDEC/geometry
+   (64 sectors, 4 MiB) and retains two complete matching all-FF dumps.
+   Blank reads alone do not establish bit alignment. Nonblank flash or
+   a failed preflight stops the installer before authorization.
+#. Authorize the primary with ``WRITE-BLANK-ULX5M-PRIMARY-512K`` only on
+   the intended board. The JTAG command is
+   ``openFPGALoader -c tigard --freq 1000k -f -o 0 <session>/primary-new.bin``.
+   The installer stages exactly 512 KiB, requests no bulk erase or
+   protection change, then retains and compares the complete JTAG
+   readback. Any discrepancy stops the workflow without rollback.
+#. Run ``factory-install-ulx5m-bootloader.py finish-bootstrap --bootstrap-session <session> --verify-only``.
+   Set SW1 OFF/OFF with power off, leave Tigard off, and hold BTN2 during
+   ULX5M startup to enter DFU from the flash primary. The existing native
+   USB SPI reader checks the FWTF identity and JEDEC and compares all
+   4 MiB, including the erased tail. This is the primary-only acceptance
+   gate and performs no runtime write.
+#. Once the primary bootstrap is accepted, run ``finish-bootstrap`` with
+   the same session and without ``--verify-only``. It repeats the native
+   check before requesting separate ``REPLACE-SECONDARY-0x201000``
+   authorization. The existing USB updater and full-chip verification
+   install the runtime. Run ``test-return`` to validate runtime boot and
+   USB-only return to DFU.
+
+If a write or readback fails, retain its session and stop without
+restarting the bootstrap. Both new modes use packaged release images.
+
 .. important:: Scope of the remaining procedures
 
    All FWTN and SRAM-only FWTF v2d procedures below apply to the matching

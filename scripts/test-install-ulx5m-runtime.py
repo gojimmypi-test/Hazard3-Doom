@@ -20,6 +20,116 @@ workflow = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(workflow)
 
 
+sys.path.insert(0, str(workflow.BOOT / 'tests'))
+import ulx5m_flash_install as flash
+
+
+class BootstrapTests(unittest.TestCase):
+    def test_blank_bootstrap_bounds_and_authorization(self):
+        blank = b'\xff' * flash.FLASH_SIZE
+        image = flash.packaged_image('primary')
+        expected = flash.expected_flash(blank, image, factory=True)
+        for scenario in ('success', 'declined', 'nonblank', 'second_read_differs', 'bad_readback'):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as temp:
+                first = expected if scenario == 'nonblank' else blank
+                second = expected if scenario == 'second_read_differs' else blank
+                after = blank if scenario == 'bad_readback' else expected
+                reads = iter((first, second, after))
+                events = []
+
+                def dump(path, *, require_geometry):
+                    self.assertTrue(require_geometry)
+                    events.append(path.name)
+                    data = next(reads)
+                    path.write_bytes(data)
+                    return data
+
+                def authorize(message, token):
+                    events.append(token)
+                    if token == workflow.BOOTSTRAP_CONFIRM and scenario == 'declined':
+                        raise ValueError('cancelled')
+
+                def program(path):
+                    events.append('program')
+                    self.assertEqual(path.read_bytes(), expected[:flash.PRIMARY_SIZE])
+                    self.assertEqual((path.parent / 'flash-before.bin').read_bytes(), blank)
+
+                with patch.object(workflow, 'BUILD', Path(temp)), \
+                        patch.object(workflow, 'WRITE_POSSIBLE', False), \
+                        patch.object(workflow, 'prompt', side_effect=authorize), \
+                        patch.object(flash, 'detect'), patch.object(flash, 'dump', side_effect=dump), \
+                        patch.object(flash, 'program', side_effect=program) as writer:
+                    if scenario == 'success':
+                        workflow.bootstrap_blank()
+                    else:
+                        with self.assertRaises(ValueError):
+                            workflow.bootstrap_blank()
+                    self.assertEqual(writer.call_count, int(scenario in ('success', 'bad_readback')))
+                    self.assertEqual(workflow.WRITE_POSSIBLE, bool(writer.call_count))
+                if writer.call_count:
+                    self.assertEqual(events, ['READY', 'flash-before.bin', 'flash-before-confirmed.bin',
+                                              workflow.BOOTSTRAP_CONFIRM, 'program', 'flash-after-jtag.bin'])
+
+    def test_finish_rejects_incomplete_or_wrong_jtag_receipt(self):
+        blank = b'\xff' * flash.FLASH_SIZE
+        expected = flash.expected_flash(blank, flash.packaged_image('primary'), factory=True)
+        with tempfile.TemporaryDirectory() as temp, patch.object(workflow, 'BUILD', Path(temp)), \
+                patch.object(workflow, 'install_secondary') as secondary:
+            session = Path(temp) / 'factory-bootstrap-unit'
+            session.mkdir()
+            (session / 'flash-before.bin').write_bytes(blank)
+            (session / 'flash-before-confirmed.bin').write_bytes(blank)
+            with self.assertRaises(FileNotFoundError):
+                workflow.finish_bootstrap(session)
+            (session / 'flash-after-jtag.bin').write_bytes(blank)
+            with self.assertRaisesRegex(ValueError, 'no matching full JTAG'):
+                workflow.finish_bootstrap(session)
+            secondary.assert_not_called()
+            (session / 'flash-after-jtag.bin').write_bytes(expected)
+            workflow.finish_bootstrap(session, verify_only=True)
+            secondary.assert_called_once_with(expected_before=expected, verify_only=True)
+
+    def test_native_verification_gates_runtime_authorization(self):
+        before = b'\xff' * flash.FLASH_SIZE
+        for actual, verify_only in ((b'', False), (before, True)):
+            with tempfile.TemporaryDirectory() as temp, patch.object(workflow, 'BUILD', Path(temp)), \
+                    patch.object(workflow, 'SECONDARY', workflow.PACKAGE_SECONDARY), \
+                    patch.object(workflow, 'qualify_secondary',
+                                 return_value=workflow.image_digest(workflow.PACKAGE_SECONDARY)), \
+                    patch.object(workflow, 'usb_command') as usb, patch.object(workflow, 'claim'), \
+                    patch.object(workflow, 'prompt') as prompt, \
+                    patch.object(workflow, 'native_snapshot', return_value=(Path(temp), actual)):
+                if actual == before:
+                    workflow.install_secondary(expected_before=before, verify_only=verify_only)
+                else:
+                    with self.assertRaisesRegex(ValueError, 'Native USB full-chip read differs'):
+                        workflow.install_secondary(expected_before=before)
+                usb.assert_called_once_with()
+                self.assertEqual([args.args[1] for args in prompt.call_args_list], ['READY'])
+
+    def test_bootstrap_geometry_guard_requires_exact_part_and_capacity(self):
+        for geometry, allowed in (
+            ('Detected: Renesas AT25QL321 64 sectors size: 32Mb', True),
+            ('Detected: Renesas AT25QL321 128 sectors size: 64Mb', False),
+            ('Detected: Renesas other-chip 64 sectors size: 32Mb', False),
+            ('', False),
+        ):
+            with self.subTest(geometry=geometry), tempfile.TemporaryDirectory() as temp:
+                path = Path(temp) / 'backup.bin'
+
+                def jtag(*args, **kwargs):
+                    Path(args[-1]).write_bytes(b'\xff' * flash.FLASH_READ_CHUNK)
+                    return 'Read Flash JEDEC ID: 0x1f4216\n' + geometry + '\n'
+
+                with patch.object(flash, 'jtag', side_effect=jtag), patch.object(flash, 'toolpath', str):
+                    if allowed:
+                        self.assertEqual(len(flash.dump(path, require_geometry=True)), flash.FLASH_SIZE)
+                    else:
+                        with self.assertRaisesRegex(ValueError, 'Expected AT25QL321'):
+                            flash.dump(path, require_geometry=True)
+                        self.assertFalse(path.exists())
+
+
 class WorkflowTests(unittest.TestCase):
     def test_default_is_offline(self):
         with patch.object(workflow, 'preflight') as offline, \
