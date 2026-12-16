@@ -32,7 +32,13 @@ Line references are relative to that revision's src directory.
 * spiFlash.cpp:97 and flashInterface.cpp:149 check protection, issue
   write-enable and chip erase, then wait for WIP to clear. An idle status
   alone cannot prove the command ran. spiFlashdb.hpp:901 has bp_len zero
-  for 1F4216. The derived BP mask is zero. Do not infer unprotected state.
+  for 1F4216. This agrees with the
+  `Renesas AT25QL321 Rev. E datasheet <https://www.renesas.com/en/document/dst/at25ql321-datasheet>`_,
+  section 7, Tables 2–4. SR1 bits 6..2 are reserved. SRP1/SRP0 protect
+  status-register writes. They are not an array block mask. Leave the
+  database unchanged. Reject unknown status patterns without changing
+  protection, QE or OTP. Sections 8.5 and 8.20 describe polling during
+  chip erase and the BUSY transition. A zero mask cannot prove an erase.
 * main.cpp:650 and :686 discard JTAG bulk-erase and dump results.
   colognechip.cpp:396 discards erase_and_prog and optional verify results,
   also visible in the ELF calls at 0x1f35fa and 0x1f362a. Programming erases
@@ -86,3 +92,46 @@ covers dumps and SRAM but skips persistent -f, and its error expression
 misses standalone FAIL. Keep the existing tests and add fault injection
 for those cases before enabling a writer. No upstream OpenOCD change is
 needed to implement these project gates.
+
+Read-only erase evidence implementation
+---------------------------------------
+
+Run ``python3 -B openocd/test-ulx5m-blank.py`` for synthetic fault injection.
+The functions in ``openocd/ulx5m_blank.py`` have no write or erase command.
+They are separate from the installer. No evidence file authorizes a write.
+
+* For a previously populated board, retain independently collected JTAG
+  and native preimages and their trusted off-host digest. Bind the board,
+  physical port and capture times to one supervised session. A factory-blank
+  device cannot supply this transition and requires separate provenance.
+* A future approved erase implementation must check the exact part and
+  status in the same session before write-enable and record its own
+  observations. Require clean command completion and final drain. Never
+  synthesize missing data from a Done message. The stock reader cannot
+  supply this record. The cycle verifier consumes consecutive five-byte
+  observations (three JEDEC bytes, SR1, SR2). Capture real RDID at the
+  two idle endpoints. In the intervening WEL and BUSY observations only
+  status is read, with three zero padding bytes. Require at least one
+  BUSY sample and return to the original idle state. Preserve the raw
+  trace for independent review. Parsed bytes alone cannot authenticate
+  the source, board, operation or freshness of a trace.
+* After that operation, read_jtag requires the pinned ELF, a new output
+  directory and one clean ID scan. All 32 addressed chunks must carry
+  exact part, geometry, completion and length evidence. It never declares
+  a board erased. Keep the board identified across the clean power-up
+  needed for a separately authorized guarded volatile primary load.
+* Supply verify_erasure with the evidence directory, the already claimed
+  FWTF handle, expected port, two preimage paths, trusted digest and
+  captured cycle. It checks the saved reader outputs again and independently
+  reads all 4 MiB through vendor IN requests. The qualified firmware in
+  bootloader-serv/fw/ulx5m_bootloader.c performs physical RDID before each
+  32-byte 0x5b read. The verifier brackets each 128 KiB region with native
+  0x5a identity and status checks. It requires the exact layout, idle FWTF
+  and dfuIDLE before and after. No USB retry or automatic reconnection.
+  Retain native.bin and observations.json with the raw reader evidence.
+* A stuck-high transport cannot supply the required varying control
+  responses. A path returning FF only for array reads is checked by the
+  independent path. A common fault affecting only array data on both
+  paths cannot be excluded by passive contents alone. Stop on missing
+  provenance, ambiguous telemetry or any discrepancy. The experiment
+  testing loss and recovery of the TAP did not exercise this erase path.
