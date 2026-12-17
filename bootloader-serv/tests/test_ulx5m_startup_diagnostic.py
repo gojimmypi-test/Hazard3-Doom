@@ -43,6 +43,24 @@ class StartupDiagnostic(unittest.TestCase):
         self.assertIn("startup-diagnostic/ulx5m_bootloader.hex", top)
         self.assertIn("startup-diagnostic/cmd.hex", top)
 
+    def test_build_prerequisites(self):
+        for args, expected, forbidden in (
+            ([], "test", "startup-diagnostic-test"),
+            (["STARTUP_DIAG=1", "DFU_FULL_IMAGE=1", "RUNTIME_WINDOW=1"],
+             "startup-diagnostic-test", "test"),
+        ):
+            result = subprocess.run(
+                ["make", "-pn", "-f", "Makefile.ulx5m-gs", "show-settings", *args],
+                cwd=ROOT, text=True, capture_output=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            rule = next(line for line in result.stdout.splitlines()
+                        if line.startswith("build:"))
+            prerequisites = rule.split()[1:]
+            self.assertIn(expected, prerequisites)
+            self.assertIn("verify-serv", prerequisites)
+            self.assertNotIn(forbidden, prerequisites)
+
     def test_reject_wrong_profile(self):
         self.assertNotEqual(self.settings("STARTUP_DIAG=1").returncode, 0)
         self.assertNotEqual(self.settings("STARTUP_DIAG=2").returncode, 0)

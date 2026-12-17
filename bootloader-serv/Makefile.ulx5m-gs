@@ -266,7 +266,12 @@ show-settings:
 # The embedded handoff command is derived from the actual packed image.
 # Repack deterministically until it agrees or fail closed. A failed route
 # cannot leave behind a stale, apparently qualified bitstream.
-build: $(if $(filter 1,$(STARTUP_DIAG)),startup-diagnostic-test,test) verify-serv $(SERV_RTL) $(MC) $(FW) $(CCF)
+ifeq ($(STARTUP_DIAG),1)
+build: startup-diagnostic-test verify-serv $(SERV_RTL) $(MC) $(FW) $(CCF)
+else
+build: test verify-serv $(SERV_RTL) $(MC) $(FW) $(CCF)
+endif
+build:
 	@set -eu; \
 	  for tool in '$(YOSYS)' '$(NEXTPNR)' '$(GMPACK)'; do \
 	    command -v "$$tool" >/dev/null || { echo "[FAIL] Missing $$tool" >&2; exit 1; }; \
