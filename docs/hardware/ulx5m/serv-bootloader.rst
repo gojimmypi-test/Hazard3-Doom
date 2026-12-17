@@ -823,3 +823,56 @@ Related documentation
 * :doc:`multiboot-v72` - historical isolated secondary-boot experiment.
 * :doc:`../../user-guide/bootloader` - ULX3S/ULX4M DFU documentation and
   older ULX5M development context; do not apply their flash addresses to V005.
+
+V005 clean-start JTAG and volatile primary
+-----------------------------------------
+
+GateMate DS1001 section 3.4.1 (repository copy
+``docs/ds1001-gatemate1-datasheet-latest.pdf``) specifies that global reset
+restores JTAG and switching the configuration bank to user I/O removes it.
+The packaged primary and SRAM maintenance images decode with
+``GPIO.BANK_CFG 1`` (gmunpack 1.15). The blinky control omits it.
+See the West-A flash pins in ``bootloader-serv/data/ulx5m-gs.ccf``.
+Bank takeover is the leading explanation for a dead TAP after configuration.
+All ones alone cannot distinguish it from cabling or power loss. A TMS TAP
+reset does not establish a global device reset. Require a fresh power-up
+before another programming session. Do not retry a failed scan or load.
+
+On the V005 schematic (``docs/ulx5m-gs.pdf``, sheet 5, 2025-06-24), D1
+(green, U6/U7) latches a high CFG_DONE and D2 (red, U8) latches a low
+CFG_FAILED_N. Both NAND latches share active-low RST_N. Match indicators
+called OD1/OD2 by color and circuit, separately from fabric LEDs. Both
+can retain events from different times. DS1001 Table 3.3 discounts short
+failure pulses and cautions about CFG_DONE in user mode. LED history
+cannot qualify a transfer or diagnose supply, strap or backfeed faults.
+
+The following is a single diagnostic experiment requiring operator
+authorization. Use one V005, one 1.8 V Tigard, common ground, four JTAG
+signals, no reset wiring. Keep the analyzer arrangement constant. Remove
+power from both, set SW1 ON/ON while unpowered, power the board first,
+then Tigard. Leave BTN2 released. Use native Linux, Python with PyUSB and
+the reviewed OpenOCD 0.12.0+dev build with GateMate and Tigard support.
+From the repository root, substitute the known physical USB path for 1-1.
+
+#. Run ``python3 -B openocd/ulx5m-primary.py --volatile-primary-at 1-1``
+   once. A clean 1 MHz scan, exact 0x20000001 and successful IR/setup are
+   prerequisites in the same process as the sole SRAM transfer. The
+   wrapper stages a hash-checked copy. It checks USB once four seconds
+   later, claims revision 0002 and requires retained dfuIDLE and idle FWTF
+   after 16 seconds. Stop on any failure. A transfer message alone proves
+   neither startup nor USB function.
+#. With power unchanged run ``python3 -B openocd/ulx5m-primary.py`` once.
+   This is an ID/IR scan only. Record the exit code and complete log.
+   Loss of TAP supports takeover. A valid ID challenges it. An unrelated
+   adapter or tool error ends the experiment.
+#. Fully remove power from both, avoiding residual probe power. Keep SW1
+   unchanged. Restore board then Tigard and run the same ID-only command
+   once. Require the exact ID and clean setup. Failure leaves clean-start
+   recovery unresolved. Stop in either case. No second load.
+
+The project guard deliberately rejects unfamiliar initialization output.
+It overrides OpenOCD's fallback reset and checks setup because the tested
+build can return success after bypassing setup. A possible upstream change
+to propagate chain and IR errors is independent of this safeguard.
+Run ``python3 -B openocd/test-ulx5m-primary.py`` offline with a Unix-socket
+remote_bitbang build. The tests use a synthetic TAP and mocked USB.
