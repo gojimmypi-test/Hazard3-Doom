@@ -258,7 +258,7 @@ def detect():
             'incorrect/missing GateMate JTAG IDCODE; do not write flash')
 
 
-def dump(path, reference=None):
+def dump(path, reference=None, *, require_geometry=False):
     # openFPGALoader v1.2.0 uses two variable-length stack buffers for a
     # single SPI read. A full-chip dump can exhaust the Windows stack.
     # Read bounded, offset-addressed chunks and publish the result only
@@ -282,6 +282,13 @@ def dump(path, reference=None):
                     output = jtag('--dump-flash', '--file-size', str(length), '-o',
                                   str(offset), toolpath(chunk), capture=True, log=log)
                     require_flash_id(output, offset)
+                    if require_geometry:
+                        geometry = re.findall(r'^\s*(?:Read Flash\s+)?Detected:[ \t]*(.+?)[ \t]*$',
+                                              clean_programmer_output(output), re.MULTILINE | re.IGNORECASE)
+                        require(geometry and all(re.fullmatch(r'Renesas\s+AT25QL321\s+64\s+sectors'
+                                                              r'\s+size:\s+32Mb', value, re.IGNORECASE)
+                                                 for value in geometry),
+                                'Expected AT25QL321 with 64 sectors and 4 MiB at offset 0x%06x' % offset)
                 except subprocess.CalledProcessError as exc:
                     raise ValueError('flash dump failed at offset 0x%06x (exit %d)' %
                                      (offset, exc.returncode)) from exc
