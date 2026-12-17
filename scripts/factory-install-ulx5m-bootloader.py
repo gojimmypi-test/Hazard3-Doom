@@ -62,7 +62,8 @@ def windows_usb(script=None, *args):
     os.environ['PATH'] = str(bin_dir) + os.pathsep + os.environ.get('PATH', '')
     with os.add_dll_directory(str(bin_dir)):
         import usb.backend.libusb1
-        if usb.backend.libusb1.get_backend() is None:
+        if usb.backend.libusb1.get_backend(
+                find_library=lambda _: str(bin_dir / 'libusb-1.0.dll')) is None:
             raise ValueError('No Windows libusb backend; check repository DLL and PyUSB.')
         if script:
             if script not in USB_HELPERS:

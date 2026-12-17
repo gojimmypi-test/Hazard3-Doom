@@ -123,19 +123,39 @@ def check_interface(device, protocol):
         raise ValueError('unexpected ULX5M DFU interface')
 
 
-def claim(device):
+def control_transfer(device, request_type, request, value, index, data, timeout):
+    """Report the exact failed request, without retrying or reopening USB."""
+    try:
+        return device.ctrl_transfer(request_type, request, value, index, data,
+                                    timeout=timeout)
+    except OSError as exc:
+        length = data if isinstance(data, int) else len(data)
+        print('[USB FAIL] bus=%s address=%s type=0x%02x request=0x%02x '
+              'value=0x%04x index=0x%04x length=%d errno=%s backend=%s: %s' %
+              (getattr(device, 'bus', None), getattr(device, 'address', None),
+               request_type, request, value, index, length, exc.errno,
+               getattr(exc, 'backend_error_code', None), exc),
+              file=sys.stderr, flush=True)
+        raise
+
+
+def claim(device, *, allow_download_idle=False):
     if device.bcdDevice != PRIMARY_REVISION:
         if device.bcdDevice == RUNTIME_REVISION:
             raise ValueError('runtime REV_0100 is active; use enter-dfu, not claim')
         raise ValueError('unsupported USB revision REV_%04X; not the opt-in claim-capable primary' % device.bcdDevice)
     check_interface(device, 2)
     device.set_configuration()
-    if device.ctrl_transfer(0x40, 0x70, 0x554c, 0, b'', timeout=1000) != 0:
+    if control_transfer(device, 0x40, 0x70, 0x554c, 0, b'', timeout=1000) != 0:
         raise ValueError('unexpected primary claim response')
     # A successful GETSTATE independently verifies that DFU traffic is admitted.
-    state = bytes(device.ctrl_transfer(0xa1, 5, 0, 0, 1, timeout=1000))
-    if state != b'\x02':
+    state = bytes(control_transfer(device, 0xa1, 5, 0, 0, 1, timeout=1000))
+    # After FINISH the stream can remain dfuDNLOAD_IDLE. Only a read-only
+    # factory snapshot may admit this state, and it must check writer phase 2.
+    allowed = (b'\x02', b'\x05') if allow_download_idle else (b'\x02',)
+    if state not in allowed:
         raise ValueError('primary not in dfuIDLE after claim: %r' % state)
+    return state
 
 
 def trace(verbose, message):
