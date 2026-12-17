@@ -290,6 +290,7 @@ persistent startup modes. Full-image USB flash writing is still experimental.
    :maxdepth: 1
 
    serv-bootloader
+   blank-evidence
    bringup
    multiboot-v72
 
