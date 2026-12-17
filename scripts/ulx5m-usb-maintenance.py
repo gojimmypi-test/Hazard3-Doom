@@ -6,6 +6,7 @@ The existing primary provides the native SPI reader. This utility never
 programs flash, sends DFU download requests, or uses the JTAG-SPI bypass.
 """
 import argparse
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import errno
 import hashlib
@@ -133,7 +134,7 @@ def save_file(path, data):
         os.fsync(stream.fileno())
 
 
-def factory_read(device, output):
+def factory_read(device, output, *, require_idle=False):
     # A factory chip need not contain a sync word. Require the qualified
     # primary USB identity and independent native SPI JEDEC instead.
     require(device.bcdDevice == 0x0002, 'Expected claim-capable primary revision 0x0002')
@@ -146,11 +147,12 @@ def factory_read(device, output):
     print('[USB] factory-read bus=%s address=%s revision=%04x' %
           (getattr(device, 'bus', None), getattr(device, 'address', None),
            device.bcdDevice), flush=True)
-    state = claim(device, allow_download_idle=True)
+    state = claim(device, allow_download_idle=not require_idle)
     report = bytes(control_transfer(device, 0xc0, 0x5d, 0, 0, 24, timeout=30000))
     require(len(report) == 24 and report[:4] == b'FWTF', 'Expected FWTF primary')
     phase, _, _, _, error = struct.unpack_from('<5I', report, 4)
-    require(phase in (0, 2) and error == 0, 'Primary writer is active or failed')
+    require(phase in ((0,) if require_idle else (0, 2)) and error == 0,
+            'Primary writer is active or failed, or not idle for update')
     require(state == b'\x02' or phase == 2,
             'DFU download-idle without verified writer completion')
     print('[PASS] Same-session claim, DFU state and writer status verified', flush=True)
@@ -164,6 +166,7 @@ def factory_read(device, output):
     require(data[:SAMPLE_SIZE] == reference, 'Native full dump differs from sample')
     save_file(output, data)
     print('[PASS] Independent native SPI full-chip read SHA256:', digest(data), flush=True)
+    return data
 
 
 def backup(device, directory, expected=None):
@@ -191,7 +194,8 @@ def is_wsl():
     return release.is_file() and 'microsoft' in release.read_text(encoding='ascii').lower()
 
 
-def native_usb(args):
+@contextmanager
+def native_device():
     # Keep the Windows DLL search path alive for the entire USB session.
     dll_handle = None
     if sys.platform == 'win32':
@@ -211,20 +215,25 @@ def native_usb(args):
         require(len(devices) == 1, 'Connect exactly one ULX5M primary; found %d' % len(devices))
         device = devices[0]
         try:
-            if args.mode == 'factory-read':
-                factory_read(device, args.output)
-            elif args.mode == 'backup':
-                stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
-                backup(device, ROOT / 'bootloader-serv/build-ulx5m-gs' /
-                       ('usb-maintenance-' + stamp), args.expected_sha256)
-            else:
-                probe(device, args.expected_sha256, sram=args.sram,
-                      writer=args.mode == 'writer-probe')
+            yield device
         finally:
             usb.util.dispose_resources(device)
     finally:
         if dll_handle is not None:
             dll_handle.close()
+
+
+def native_usb(args):
+    with native_device() as device:
+        if args.mode == 'factory-read':
+            factory_read(device, args.output)
+        elif args.mode == 'backup':
+            stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+            backup(device, ROOT / 'bootloader-serv/build-ulx5m-gs' /
+                   ('usb-maintenance-' + stamp), args.expected_sha256)
+        else:
+            probe(device, args.expected_sha256, sram=args.sram,
+                  writer=args.mode == 'writer-probe')
 
 
 def delegate(argv):
