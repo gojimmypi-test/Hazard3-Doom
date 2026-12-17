@@ -17,6 +17,10 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT.parent / 'scripts'))
+from openfpgaloader_defaults import (WINDOWS_FILENAME, REFERENCE_WINDOWS_FILENAME,
+                                    verify_programmer)
+
 BUILD = ROOT / 'build-ulx5m-gs'
 RUN = BUILD / 'bootloader'
 BIT = RUN / 'top_ulx5m_gs_bootloader-PACK-ONLY.bit'
@@ -36,8 +40,21 @@ def is_wsl():
         'microsoft' in release.read_text(encoding='ascii').lower())
 
 
-PROGRAMMER = ((ROOT / '../bin/openFPGALoader.exe').resolve() if is_wsl() or sys.platform == 'win32'
+def uses_windows_programmer():
+    return is_wsl() or sys.platform == 'win32'
+
+
+PROGRAMMER = ((ROOT.parent / 'bin' / WINDOWS_FILENAME).resolve() if uses_windows_programmer()
               else Path(shutil.which('openFPGALoader') or 'openFPGALoader'))
+REFERENCE_PROGRAMMER = False
+
+
+def select_reference_programmer():
+    # Historical acceptance must use the same executable for detection and writes.
+    global PROGRAMMER, REFERENCE_PROGRAMMER
+    REFERENCE_PROGRAMMER = True
+    if uses_windows_programmer():
+        PROGRAMMER = (ROOT.parent / 'bin' / REFERENCE_WINDOWS_FILENAME).resolve()
 
 
 def digest(data):
@@ -52,8 +69,8 @@ def require(condition, message):
 # Release identities are independent of the editable inventory. A regenerated
 # manifest must not authorize a different image or the historical FWTN primary.
 PACKAGED = {
-    'primary': ('fpga_ulx5m_gs_bootloader.bit', 359659,
-                'ca6a91932dbf89119610c4e94a6113524f8c90cd416e819a0d3397bc9231e898'),
+    'primary': ('fpga_ulx5m_gs_bootloader.bit', 357524,
+                '449bedd8475ca2f0f9c5d2ad528fcd975bca8fe0ae1d899195b41166f0c938a4'),
     'secondary': ('fpga_ulx5m_gs_runtime.bit', 297018,
                   '285ebc693b9625e605240e5e917b0b5aeeb144859db3d361fc9fe3c62b7c7e0d'),
 }
@@ -223,16 +240,14 @@ def require_flash_id(output, offset):
 
 
 def detect():
-    require(PROGRAMMER.is_file(), 'openFPGALoader is missing: %s' % PROGRAMMER)
     if is_wsl():
         windows_root = toolpath(ROOT)
         require(len(windows_root) >= 3 and windows_root[0].isascii() and
                 windows_root[0].isalpha() and windows_root[1:3] == ':\\',
                 'under WSL use a repository on a Windows-mounted drive')
-    version = subprocess.run([str(PROGRAMMER), '--version'], cwd=ROOT,
-                             capture_output=True, text=True, check=True)
-    require((version.stdout + version.stderr).strip() == 'openFPGALoader v1.2.0',
-            'openFPGALoader must be the validated v1.2.0 release')
+    version = verify_programmer(PROGRAMMER, windows=uses_windows_programmer(),
+                                reference=REFERENCE_PROGRAMMER)
+    print('[PROGRAMMER]', version, flush=True)
     cmd = [str(PROGRAMMER), '-c', 'tigard', '--freq', '1000k', '--detect']
     result = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True,
                             check=True)
@@ -267,9 +282,11 @@ def dump(path, reference=None, *, require_geometry=False):
                                   str(offset), toolpath(chunk), capture=True, log=log)
                     require_flash_id(output, offset)
                     if require_geometry:
-                        require(re.search(r'^\s*(?:Read Flash\s+)?Detected:\s+Renesas\s+AT25QL321'
-                                          r'\s+64\s+sectors\s+size:\s+32Mb\s*$',
-                                          clean_programmer_output(output), re.MULTILINE | re.IGNORECASE),
+                        geometry = re.findall(r'^\s*(?:Read Flash\s+)?Detected:[ \t]*(.+?)[ \t]*$',
+                                              clean_programmer_output(output), re.MULTILINE | re.IGNORECASE)
+                        require(geometry and all(re.fullmatch(r'Renesas\s+AT25QL321\s+64\s+sectors'
+                                                              r'\s+size:\s+32Mb', value, re.IGNORECASE)
+                                                 for value in geometry),
                                 'Expected AT25QL321 with 64 sectors and 4 MiB at offset 0x%06x' % offset)
                 except subprocess.CalledProcessError as exc:
                     raise ValueError('flash dump failed at offset 0x%06x (exit %d)' %
@@ -466,6 +483,8 @@ def restore(session):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--reference-programmer', action='store_true',
+                   help='use the pinned stock programmer for historical acceptance')
     modes = p.add_subparsers(dest='mode', required=True)
     preflight_parser = modes.add_parser('preflight', help='Offline qualify local bitstream, no hardware access')
     preflight_parser.add_argument('--runtime-primary', action='store_true')
@@ -484,6 +503,8 @@ def main(argv=None):
     restore_parser.add_argument('--confirm', required=True)
     args = p.parse_args(argv)
     try:
+        if args.reference_programmer:
+            select_reference_programmer()
         if args.mode == 'preflight':
             if args.packaged:
                 require(args.runtime_primary, 'packaged primary requires --runtime-primary')

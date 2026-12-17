@@ -16,10 +16,13 @@ Suite ``2026-12-05`` :
      - Rôle
    * - ``bin/fpga_ulx5m_gs_bootloader.bit``
      - ``0x000000``
-     - Primaire FWTF-RUNTIME, révision USB ``0002``, 359659 octets
+     - Bootloader USB DFU, USB ``0002``, 357524 octets
    * - ``bin/fpga_ulx5m_gs_runtime.bit``
      - ``0x201000``
-     - Secondaire runtime USB, révision ``0100``, 297018 octets
+     - Application runtime USB, révision ``0100``, 297018 octets
+   * - ``bin/fpga_ulx5m_gs_FWPM-SRAM-ONLY.bit``
+     - SRAM
+     - Programme de maintenance en SRAM uniquement, USB ``0003``, 361610 B
    * - ``bin/fpga_ulx5m_gs_blinky.bit``
      - ``0x201000``
      - Diagnostic secondaire minimal, sans USB DETACH
@@ -37,6 +40,44 @@ entrées d'inventaire des deux images fournies. L'option ``--from-build``
 sélectionne les deux images compilées et qualifiées localement. Les deux
 modes exigent les contrôles matériels, les sauvegardes et des autorisations
 d'écriture distinctes.
+
+Ne jamais installer le programme de maintenance SRAM en flash.
+Pour le demarrage SPI autonome, couper le courant, debrancher physiquement
+Tigard, Saleae et les autres sondes, puis attendre dix secondes avec toutes
+les LED eteintes. Alimenter uniquement par USB natif.
+
+``bootloader-serv/ulx5m-gs-dfu-runtime.md`` (V005, 2026-12-15)
+
+Démarrage normal
+~~~~~~~~~~~~~~~~
+
+Hors tension, débrancher Tigard, Saleae et les autres sondes.
+Placer SW1 sur OFF/OFF, attendre dix secondes avec toutes les LED éteintes,
+puis connecter le câble USB du module sans appuyer sur BTN2.
+Avec le runtime fourni, les LED défilent et la révision USB est ``0100``
+(runtime, pas DFU).
+
+Entrer en mode DFU avec BTN2
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Cette récupération nécessite le bootloader USB DFU installé, mais
+pas un secondaire fonctionnel.
+
+#. Couper toute alimentation et débrancher les sondes de l'ULX5M.
+#. Placer les deux interrupteurs SW1 sur OFF/OFF hors tension.
+#. Attendre dix secondes avec toutes les LED éteintes.
+#. Maintenir BTN2 enfoncé.
+#. Reconnecter le câble USB du module en maintenant BTN2.
+#. Attendre que D4 s'allume et que D7 clignote, puis relâcher BTN2.
+
+D4/D5/D6 doivent être allumées, D3 éteinte et D7 clignotante, sans LED
+défilantes. Vérifier le VID:PID USB ``1D50:614B``, révision ``0002``.
+D7 seule ne prouve pas la communication USB. Si l'état attendu est absent,
+arrêter sans programmer la flash. Pour revenir au runtime, redémarrer
+à froid sans BTN2.
+
+Entrer en mode DFU uniquement par USB
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Avec SW1 OFF/OFF, démarrer à froid sans BTN2 et attendre les LED défilantes.
 Il s'agit du mode runtime, pas du mode DFU. Depuis la racine du dépôt sous WSL :
@@ -59,6 +100,9 @@ Installation protégée du bootloader et du runtime
 
 .. warning:: Programmation persistante de la mémoire flash.
 
+   La qualification matérielle de bout en bout de cette procédure reste à faire.
+   Toute écriture persistante exige une autorisation distincte.
+
    Réservée à une ULX5M-GS V005. Une flash neuve ou effacée et un primaire
    GateMate existant, avec ou sans secondaire à ``0x201000``, sont pris en
    charge. Un contenu primaire non vide et non reconnu nécessite une
@@ -66,9 +110,9 @@ Installation protégée du bootloader et du runtime
    n'est nécessaire.
 
 Utiliser Tigard en logique 1,8 V, masse commune, VTGT déconnecté
-(:doc:`index`). Installer Python 3 et PyUSB. Utiliser openFPGALoader et
-la DLL libusb fournis sous Windows, ou openFPGALoader v1.2.0 validé et les
-permissions USB sous Linux natif. Sous WSL, conserver le dépôt sur un
+(:doc:`index`). Installer Python 3 et PyUSB. Utiliser la version Windows personnalisée et qualifiée d’openFPGALoader
+avec PyUSB et la DLL libusb du dépôt, ou openFPGALoader v1.2.0 validé et
+les permissions USB sous Linux natif. Sous WSL, conserver le dépôt sur un
 lecteur Windows (par exemple ``/mnt/c``) ; les accès USB et JTAG sont
 confiés à Windows. L'installation des images fournies sous Windows natif
 ne nécessite pas WSL, mais exige également une qualification matérielle.
@@ -150,19 +194,27 @@ d'échec, arrêter : aucune nouvelle tentative ni restauration automatique
 n'est effectuée par l'installateur. La récupération exige une analyse et
 une autorisation séparées. Ne pas utiliser Python -O.
 
+Historique du développement et référence technique
+--------------------------------------------------
+
+Les sections suivantes constituent des archives de développement et une
+référence pour les développeurs, et non des instructions d'installation
+pour la version fournie. Pour le fonctionnement normal, suivre les
+instructions ci-dessus.
+
 .. important:: Périmètre des procédures suivantes
 
-   Les procédures FWTN et FWTF v2d en SRAM ci-dessous concernent uniquement
-   l'ancienne version et ses images d'origine, pas le primaire FWTF-RUNTIME
-   fourni. Ne pas renommer ni substituer les images actuelles pour utiliser
+   Les procédures ci-dessous pour le bootloader restreint et le programme
+   expérimental d'écriture complète en SRAM (v2d) concernent uniquement
+   l'ancienne version et ses images d'origine, pas le bootloader USB DFU fourni. Ne pas renommer ni substituer les images actuelles pour utiliser
    l'ancien installateur d'usine ou les anciennes commandes de mise à jour.
    Ces procédures ne qualifient pas l'installation du nouveau couple sur
    une carte neuve.
 
 .. important:: État des fonctions vérifiées
 
-   Le primaire persistant ``FWTN`` (seed 160) est validé pour le mode DFU
-   et le démarrage secondaire autonome. Le profil ``FWTF`` v2d, chargé
+   L'ancien bootloader restreint persistant (seed 160) est validé pour le mode DFU
+   et le démarrage secondaire autonome. Le programme expérimental d'écriture complète (v2d), chargé
    uniquement en SRAM, est validé pour la réécriture USB de la même image
    secondaire de 3 026 octets, avec vérification FINISH, relecture USB et
    comparaison JTAG complète. La mise à jour n'est pas atomique ; les grandes
@@ -311,12 +363,16 @@ point de terminaison bulk. Le produit USB est annoncé comme
 ``ULX5M-GS FPGA (DFU Probe)`` ; un ancien nom ULX4M conservé par Windows
 n'est pas un identifiant fiable.
 
-``FWTN`` et ``FWTF`` sont des **identifiants de profil du micrologiciel**
+``FWTN``, ``FWTF`` et ``FWPM`` sont des **identifiants de profil du micrologiciel**
 de quatre caractères ASCII, et non des noms de fichiers, des commandes
 GateMate ou des identifiants USB. Ils occupent les octets 0..3 de la réponse
 STATUS fournisseur de 24 octets (requête ``0x5D``). Ils désignent le
 micrologiciel qui répond sur USB, pas l'image secondaire stockée en flash.
-Les deux profils utilisent le VID:PID ``1D50:614B``.
+Ces identifiants sont propres au projet et ne font pas partie de la norme
+DFU. Voir :term:`FWTN`, :term:`FWTF` et :term:`FWPM` pour les noms adoptés.
+Le bootloader USB DFU actuel renvoie ``FWTF``, comme les anciens programmes
+expérimentaux. Identifier la version qualifiée par sa compilation et son
+empreinte, et non par cet identifiant seul.
 
 ``FWTN``
    Profil restreint par défaut (sans ``DFU_FULL_IMAGE=1``), installé comme
@@ -325,14 +381,20 @@ Les deux profils utilisent le VID:PID ``1D50:614B``.
    n'est **pas** un outil de mise à jour complète ; ``--execute`` est refusé.
 
 ``FWTF``
-   Profil d'écriture complète activé par ``DFU_FULL_IMAGE=1``, chargé
-   temporairement en SRAM par JTAG ``-m`` et non installé en flash primaire.
-   La version v2d a réussi la réécriture physique de 3 026 octets, FINISH
+   Profil d'écriture complète activé par ``DFU_FULL_IMAGE=1``. Le bootloader
+   USB DFU fourni utilise ce profil avec une fenêtre d'entrée runtime.
+   L'ancienne version expérimentale v2d, chargée temporairement en SRAM par
+   JTAG ``-m`` et non installée en flash primaire, a réussi la réécriture physique de 3 026 octets, FINISH
    et la relecture USB indépendante. Deux lectures JTAG complètes, le
    retour à ``FWTN`` et le démarrage autonome ont également réussi.
    La récupération après interruption et les grandes images restent à valider.
 
-Après les quatre caractères, STATUS renvoie cinq entiers de 32 bits en
+``FWPM``
+   Programme de maintenance en SRAM uniquement, destiné à la programmation
+   protégée de la flash primaire. Ne jamais installer ce programme en flash.
+
+Pour les profils restreint et d'écriture complète, après les quatre
+caractères, STATUS renvoie cinq entiers de 32 bits en
 ordre little-endian : phase, longueur attendue, CRC32 attendu, nombre
 d'octets reçus et code d'erreur. Les phases sont ``0`` (désarmé), ``1``
 (armé), ``4`` (vérification en cours), ``2`` (vérifié) et ``3`` (échec).

@@ -347,7 +347,8 @@ def bootstrap_blank():
 
     image = packaged_image('primary')
     digest = hashlib.sha256(image).hexdigest()
-    prompt('Connect only the designated blank ULX5M. Set SW1 ON/ON before power-up; '
+    prompt('Connect only the designated already-erased ULX5M. Do not erase a provisioned board.\n'
+           'Set SW1 ON/ON before power-up; '
            'keep this same board connected until the command finishes.', 'READY')
     detect()
     BUILD.mkdir(parents=True, exist_ok=True)
@@ -372,7 +373,7 @@ def bootstrap_blank():
         raise ValueError('Primary or retained bootstrap evidence changed after authorization')
     WRITE_POSSIBLE = True
     program(payload)
-    after = dump(session / 'flash-after-jtag.bin', require_geometry=True)
+    after = dump(session / 'flash-after-jtag.bin', reference=expected, require_geometry=True)
     if after != expected:
         raise ValueError('Complete JTAG bootstrap readback differs; keep the recovery session')
     print('[PASS] Primary-only JTAG readback matches all 4 MiB. Independent USB verification pending.')

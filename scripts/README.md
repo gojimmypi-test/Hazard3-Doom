@@ -406,12 +406,21 @@ The packaged seed-160 images are `bin/fpga_ulx5m_gs_bootloader.bit`
 flash start `0x201000`). See [bin/README.md](../bin/README.md#ulx5m-gs-bootloader-and-runtime-images)
 for their build-output names and SHA-256 hashes. `bin/fpga_ulx5m_gs_blinky.bit`
 is the separate minimal secondary diagnostic, without USB-only return.
+The separate `bin/fpga_ulx5m_gs_FWPM-SRAM-ONLY.bit` is a volatile
+maintenance writer. Never install it in flash. See the
+[qualified V005 release](../bootloader-serv/ulx5m-gs-dfu-runtime.md#qualified-v005-release).
+
+For an existing USB-readable primary and runtime, the separate
+[guarded native USB primary procedure](#guarded-native-usb-primary-installation)
+uses source-qualified images and preserves the existing secondary.
+
 The factory installer validates both packaged image identities against pinned
 SHA-256 values and their inventory entries. No FPGA toolchain is required
 for packaged installation. Use `--from-build` to select both local build
 outputs and verify their receipts and source fingerprints instead. New or
 erased ULX5M-GS boards and boards with an existing GateMate primary are
-supported, including an absent secondary. Unrecognized nonblank primary
+intended targets, including an absent secondary. End-to-end hardware
+qualification of this guided installation path remains pending. Unrecognized nonblank primary
 contents require separate recovery analysis. No preliminary bootloader or
 blinky installation is required.
 
@@ -421,7 +430,7 @@ For ULX5M runtime installation, run from the repository root in WSL:
 python3 scripts/factory-install-ulx5m-bootloader.py preflight
 # Read-only factory hardware inspection (SRAM load and flash reads):
 python3 scripts/factory-install-ulx5m-bootloader.py test-factory-flash
-# Only for explicitly authorized persistent installation:
+# Pending hardware qualification; only with explicit write authorization:
 python3 scripts/factory-install-ulx5m-bootloader.py install
 ```
 
@@ -471,6 +480,19 @@ package without WSL. The Windows `install` command uses native Python and
 the bundled JTAG tool; physical qualification is separate. Source-build
 commands require WSL or native Linux. `--help` lists all stages. Run the offline orchestration tests with
 `python3 scripts/test-install-ulx5m-runtime.py`.
+
+For a **designated blank board only**, the experimental `bootstrap-blank`
+stage bypasses the intermittent SRAM startup path. It requires two complete
+matching all-FF JTAG backups, the exact packaged primary, the pinned
+programmer identity, and separate primary-write authorization. It does not
+bulk erase a provisioned board. Use
+`finish-bootstrap --bootstrap-session <session> --verify-only` to validate
+the flash-booted primary over native USB against the entire expected flash
+before authorizing any secondary write. The same command without
+`--verify-only` repeats that check and requests separate runtime-write
+authorization. This alternative installation path is not yet physically
+qualified; retain all evidence and stop on any discrepancy. See the
+[ULX5M bootloader guide](../docs/hardware/ulx5m/serv-bootloader.rst).
 
 For USB-only return, use `python3 scripts/factory-install-ulx5m-bootloader.py enter-dfu --verbose`
 from WSL or `py -3 scripts/factory-install-ulx5m-bootloader.py enter-dfu --verbose` from Windows.

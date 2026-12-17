@@ -16,10 +16,13 @@ Priložene slike za ULX5M-GS V005 koriste sjeme 160 i OSS CAD Suite
      - Namjena
    * - ``bin/fpga_ulx5m_gs_bootloader.bit``
      - ``0x000000``
-     - FWTF-RUNTIME primar, USB revizija ``0002``, 359659 bajtova
+     - USB DFU bootloader, USB revizija ``0002``, 357524 bajtova
    * - ``bin/fpga_ulx5m_gs_runtime.bit``
      - ``0x201000``
-     - USB runtime sekundar, revizija ``0100``, 297018 bajtova
+     - USB runtime aplikacija, revizija ``0100``, 297018 bajtova
+   * - ``bin/fpga_ulx5m_gs_FWPM-SRAM-ONLY.bit``
+     - SRAM
+     - Program za održavanje samo u SRAM-u, USB ``0003``, 361610 B
    * - ``bin/fpga_ulx5m_gs_blinky.bit``
      - ``0x201000``
      - Minimalna sekundarna dijagnostika, bez USB DETACH
@@ -36,6 +39,44 @@ instalaciju. Skripta prema zadanim postavkama provjerava referentne SHA-256
 vrijednosti i zapise inventara obje priložene slike. Opcija ``--from-build``
 odabire obje lokalno kompilirane i kvalificirane slike. Oba načina
 zahtijevaju provjere hardvera, sigurnosne kopije i zasebna odobrenja pisanja.
+
+Nikada ne upisujte program za održavanje SRAM-a u flash. Za samostalno SPI
+pokretanje iskljucite napajanje i fizicki odspojite Tigard, Saleae i ostale
+sonde. Pricekajte deset sekundi sa svim ugasenim LED diodama. Koristite
+samo izvorni USB modul.
+
+``bootloader-serv/ulx5m-gs-dfu-runtime.md`` (V005, 2026-12-15)
+
+Normalno pokretanje
+~~~~~~~~~~~~~~~~~~~
+
+Uz isključeno napajanje odspojite Tigard, Saleae i ostale sonde.
+Postavite SW1 na OFF/OFF, pričekajte deset sekundi dok su sve LED diode
+ugašene, zatim spojite USB kabel modula bez pritiskanja BTN2.
+Uz priloženi runtime očekuje se pomični LED uzorak i USB revizija
+``0100`` (runtime, ne DFU).
+
+Ulazak u DFU pomoću BTN2
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+Ovaj postupak oporavka zahtijeva instalirani USB DFU bootloader,
+ali ne zahtijeva funkcionalni sekundar.
+
+#. Odspojite napajanje i sve ispitne sonde s ULX5M.
+#. Postavite oba prekidača SW1 na OFF/OFF uz isključeno napajanje.
+#. Pričekajte deset sekundi dok su sve LED diode ugašene.
+#. Pritisnite i držite BTN2.
+#. Ponovno spojite USB kabel modula dok držite BTN2.
+#. Pričekajte da D4 zasvijetli i D7 treperi, zatim otpustite BTN2.
+
+D4/D5/D6 trebaju svijetliti, D3 biti ugašena, a D7 treperiti, bez pomičnog
+LED uzorka. Provjerite USB VID:PID ``1D50:614B``, reviziju ``0002``.
+Samo D7 ne dokazuje USB komunikaciju. Ako očekivano stanje izostane,
+zaustavite postupak bez upisa u flash. Za povratak u runtime hladno
+pokrenite pločicu bez BTN2.
+
+Ulazak u DFU samo putem USB-a
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Uz SW1 OFF/OFF hladno pokrenuti bez BTN2 i pričekati pomični LED uzorak.
 To je runtime, a ne DFU. Iz korijena repozitorija u WSL-u:
@@ -57,15 +98,18 @@ Zaštićena instalacija bootloadera i runtimea
 
 .. warning:: Trajno programiranje flash memorije.
 
+   Potpuna kvalifikacija ovog postupka na hardveru još nije dovršena.
+   Svako trajno pisanje zahtijeva zasebno odobrenje.
+
    Samo za ULX5M-GS V005. Podržani su nov ili obrisan flash te postojeći
    GateMate primar sa sekundarom ili bez njega na ``0x201000``. Neprazan
    i neprepoznat primarni sadržaj zahtijeva zasebnu analizu oporavka.
    Prethodna instalacija bootloadera ili blinkyja nije potrebna.
 
 Koristiti Tigard s logikom 1,8 V, zajedničkom masom i odspojenim VTGT
-(:doc:`index`). Instalirati Python 3 i PyUSB. Koristiti priloženi Windows
-openFPGALoader i libusb DLL ili provjereni openFPGALoader v1.2.0 i USB
-dozvole na izvornom Linuxu. U WSL-u repozitorij mora biti na Windows
+(:doc:`index`). Instalirati Python 3 i PyUSB. Koristiti priloženu kvalificiranu prilagođenu Windows verziju
+openFPGALoadera uz PyUSB i libusb DLL iz repozitorija, ili provjereni
+openFPGALoader v1.2.0 i USB dozvole na izvornom Linuxu. U WSL-u repozitorij mora biti na Windows
 pogonu (npr. ``/mnt/c``); USB i JTAG pristup izvršava Windows. Instalacija
 priloženih slika na izvornom Windowsu ne zahtijeva WSL, ali također
 zahtijeva provjeru na hardveru.
@@ -142,19 +186,26 @@ izvan njega prije čišćenja. Kod pogreške stati; instalacijski
 program ne ponavlja pisanje niti automatski vraća sadržaj. Oporavak
 zahtijeva zasebnu analizu i odobrenje. Ne koristiti Python -O.
 
+Povijest razvoja i tehnička referenca
+-------------------------------------
+
+Sljedeći odjeljci su povijesni zapisi razvoja i tehnička referenca za
+razvojne programere, a ne upute za instalaciju priloženog izdanja.
+Za normalan rad slijedite prethodne upute.
+
 .. important:: Opseg sljedećih postupaka
 
-   Postupci za FWTN i FWTF v2d u SRAM-u u nastavku odnose se samo na
-   odgovarajuće starije izdanje i njegove izvorne slike, ne na priloženi
-   FWTF-RUNTIME primar. Ne preimenovati niti zamjenjivati nove slike radi
+   Postupci za ograničeni bootloader i eksperimentalni zapisivač cijele slike
+   u SRAM-u (v2d) odnose se samo na odgovarajuće starije izdanje i njegove
+   izvorne slike, ne na priloženi USB DFU bootloader. Ne preimenovati niti zamjenjivati nove slike radi
    pokretanja starog tvorničkog instalacijskog programa ili starih naredbi
    za ažuriranje flasha. Ti postupci ne kvalificiraju instalaciju novog para
    na tvornički novoj pločici.
 
 .. important:: Stanje provjerenih funkcija
 
-   Trajni primarni ``FWTN`` (sjeme 160) potvrđen je za DFU oporavak i
-   autonomno pokretanje sekundarne slike. ``FWTF`` v2d, učitan samo u
+   Stariji trajni ograničeni bootloader (sjeme 160) potvrđen je za DFU oporavak i
+   autonomno pokretanje sekundarne slike. Eksperimentalni zapisivač cijele slike (v2d), učitan samo u
    SRAM, potvrđen je za USB ponovno pisanje iste sekundarne slike od
    3 026 bajtova, uključujući FINISH, USB povratno čitanje i neovisnu
    JTAG usporedbu cijelog flasha. Ažuriranje nije atomsko; veće slike i
@@ -301,12 +352,15 @@ bulk krajnje točke. Naziv proizvoda u deskriptoru je
 ``ULX5M-GS FPGA (DFU Probe)``. Windows može zadržati staro ime ULX4M,
 pa uređaj prepoznajte po VID:PID i stvarnom deskriptoru.
 
-``FWTN`` i ``FWTF`` su četveroznakovni ASCII **identifikatori profila
+``FWTN``, ``FWTF`` i ``FWPM`` su četveroznakovni ASCII **identifikatori profila
 firmvera**, a ne nazivi datoteka, GateMate naredbe ili USB identifikatori.
 Nalaze se u bajtovima 0..3 odgovora proizvođačeve naredbe STATUS od
 24 bajta (zahtjev ``0x5D``). Označavaju firmver koji odgovara preko USB-a,
-a ne sadržaj sekundarne flash slike. Oba profila koriste VID:PID
-``1D50:614B``.
+a ne sadržaj sekundarne flash slike. Ovi su identifikatori specifični za projekt, a ne dio standarda DFU.
+Za prihvaćene nazive vidjeti :term:`FWTN`, :term:`FWTF` i :term:`FWPM`.
+Trenutni USB DFU bootloader vraća ``FWTF``, kao i stariji eksperimentalni
+zapisivači. Kvalificirano izdanje prepoznaje se po izgradnji i sažetku slike,
+a ne samo po ovom identifikatoru.
 
 ``FWTN``
    Zadani ograničeni profil (bez ``DFU_FULL_IMAGE=1``), instaliran kao
@@ -315,14 +369,20 @@ a ne sadržaj sekundarne flash slike. Oba profila koriste VID:PID
    ažuriranje cijele slike; host odbija ``--execute`` s tim profilom.
 
 ``FWTF``
-   Opcijski zapisivač cijele slike (``DFU_FULL_IMAGE=1``), privremeno
-   učitan u SRAM putem JTAG ``-m``; nije instaliran u primarni flash.
-   Verzija v2d prošla je fizički USB upis 3 026 bajtova, FINISH i
+   Profil zapisivača cijele slike (``DFU_FULL_IMAGE=1``). Priloženi USB DFU
+   bootloader koristi taj profil s vremenskim prozorom za runtime.
+   Ranija eksperimentalna verzija v2d, privremeno učitana u SRAM putem JTAG
+   ``-m`` i neinstalirana u primarni flash, prošla je fizički USB upis 3 026 bajtova, FINISH i
    neovisnu USB provjeru. Dva potpuna JTAG ispisa, povratak na ``FWTN``
    i autonomno pokretanje također su prošli. Oporavak nakon prekida i
    veće slike još nisu provjereni.
 
-Nakon ASCII oznake, STATUS vraća pet 32-bitnih little-endian vrijednosti:
+``FWPM``
+   Program za održavanje samo u SRAM-u za zaštićeno programiranje primarnog
+   flasha. Nikada ne instalirati sam program u flash.
+
+Za ograničeni profil i profil zapisivača cijele slike, nakon ASCII oznake
+STATUS vraća pet 32-bitnih little-endian vrijednosti:
 fazu, očekivanu duljinu, očekivani CRC32, broj primljenih bajtova i kod
 greške. Faze su ``0`` (nije naoružan), ``1`` (naoružan), ``4`` (provjera
 u tijeku), ``2`` (provjereno) i ``3`` (pogreška). Potvrda zahtjeva FINISH

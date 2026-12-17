@@ -14,6 +14,8 @@ import tempfile
 import unittest
 from unittest.mock import Mock, call, patch
 
+import openfpgaloader_defaults as programmer_defaults
+
 spec = importlib.util.spec_from_file_location(
     'workflow', Path(__file__).with_name('factory-install-ulx5m-bootloader.py'))
 workflow = importlib.util.module_from_spec(spec)
@@ -29,7 +31,7 @@ class BootstrapTests(unittest.TestCase):
         blank = b'\xff' * flash.FLASH_SIZE
         image = flash.packaged_image('primary')
         expected = flash.expected_flash(blank, image, factory=True)
-        for scenario in ('success', 'declined', 'nonblank', 'second_read_differs', 'bad_readback'):
+        for scenario in ('success', 'declined', 'nonblank', 'second_read_differs', 'changed_evidence', 'bad_readback'):
             with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as temp:
                 first = expected if scenario == 'nonblank' else blank
                 second = expected if scenario == 'second_read_differs' else blank
@@ -37,17 +39,25 @@ class BootstrapTests(unittest.TestCase):
                 reads = iter((first, second, after))
                 events = []
 
-                def dump(path, *, require_geometry):
+                def dump(path, reference=None, *, require_geometry):
                     self.assertTrue(require_geometry)
                     events.append(path.name)
+                    if path.name == 'flash-after-jtag.bin':
+                        self.assertEqual(reference, expected)
+                    else:
+                        self.assertIsNone(reference)
                     data = next(reads)
                     path.write_bytes(data)
                     return data
 
                 def authorize(message, token):
                     events.append(token)
-                    if token == workflow.BOOTSTRAP_CONFIRM and scenario == 'declined':
-                        raise ValueError('cancelled')
+                    if token == workflow.BOOTSTRAP_CONFIRM:
+                        if scenario == 'declined':
+                            raise ValueError('cancelled')
+                        if scenario == 'changed_evidence':
+                            session, = Path(temp).glob('factory-bootstrap-*')
+                            (session / 'flash-before.bin').write_bytes(b'changed')
 
                 def program(path):
                     events.append('program')
@@ -89,6 +99,18 @@ class BootstrapTests(unittest.TestCase):
             workflow.finish_bootstrap(session, verify_only=True)
             secondary.assert_called_once_with(expected_before=expected, verify_only=True)
 
+    def test_bootstrap_modes_do_not_accept_source_images_or_incomplete_session(self):
+        for args in (['bootstrap-blank', '--from-build'],
+                     ['bootstrap-blank', '--verify-only'],
+                     ['finish-bootstrap'],
+                     ['finish-bootstrap', '--bootstrap-session', 'x', '--from-build']):
+            with self.subTest(args=args), patch.object(workflow, 'bootstrap_blank') as start, \
+                    patch.object(workflow, 'finish_bootstrap') as finish, \
+                    self.assertRaises(SystemExit):
+                workflow.main(args)
+            start.assert_not_called()
+            finish.assert_not_called()
+
     def test_native_verification_gates_runtime_authorization(self):
         before = b'\xff' * flash.FLASH_SIZE
         for actual, verify_only in ((b'', False), (before, True)):
@@ -112,6 +134,8 @@ class BootstrapTests(unittest.TestCase):
             ('Detected: Renesas AT25QL321 64 sectors size: 32Mb', True),
             ('Detected: Renesas AT25QL321 128 sectors size: 64Mb', False),
             ('Detected: Renesas other-chip 64 sectors size: 32Mb', False),
+            ('Detected: Renesas AT25QL321 64 sectors size: 32Mb\n'
+             'Detected: Renesas AT25QL321 128 sectors size: 64Mb', False),
             ('', False),
         ):
             with self.subTest(geometry=geometry), tempfile.TemporaryDirectory() as temp:
@@ -130,7 +154,54 @@ class BootstrapTests(unittest.TestCase):
                         self.assertFalse(path.exists())
 
 
+class ProgrammerIdentityTests(unittest.TestCase):
+    def test_qualified_windows_and_reference_are_separate(self):
+        with tempfile.TemporaryDirectory() as td:
+            candidate = Path(td) / 'loader.exe'
+            candidate.write_bytes(b'fixture')
+            expected_hash = hashlib.sha256(b'fixture').hexdigest()
+            for reference, version, hash_name in (
+                    (False, programmer_defaults.WINDOWS_VERSION, 'WINDOWS_SHA256'),
+                    (True, programmer_defaults.UPSTREAM_VERSION, 'REFERENCE_WINDOWS_SHA256')):
+                with self.subTest(reference=reference), \
+                     patch.object(programmer_defaults, hash_name, expected_hash), \
+                     patch.object(programmer_defaults.subprocess, 'check_output',
+                                  return_value='openFPGALoader ' + version) as query:
+                    self.assertEqual(programmer_defaults.verify_programmer(
+                        candidate, windows=True, reference=reference),
+                        'openFPGALoader ' + version)
+                    query.return_value = 'openFPGALoader ' + version + '-unqualified'
+                    with self.assertRaisesRegex(ValueError, 'Unsupported'):
+                        programmer_defaults.verify_programmer(candidate, windows=True,
+                                                              reference=reference)
+                    query.reset_mock()
+                    with patch.object(programmer_defaults, hash_name, '0' * 64):
+                        with self.assertRaisesRegex(ValueError, 'SHA256'):
+                            programmer_defaults.verify_programmer(candidate, windows=True,
+                                                                  reference=reference)
+                    query.assert_not_called()
+
+    def test_native_linux_version(self):
+        with tempfile.TemporaryDirectory() as td:
+            candidate = Path(td) / 'openFPGALoader'
+            candidate.write_bytes(b'fixture')
+            with patch.object(programmer_defaults.subprocess, 'check_output',
+                              return_value='openFPGALoader ' + programmer_defaults.LINUX_VERSION):
+                programmer_defaults.verify_programmer(candidate, windows=False)
+
+
 class WorkflowTests(unittest.TestCase):
+    def test_factory_invalid_package_stops_before_hardware(self):
+        with patch.object(workflow, 'qualify_primary',
+                          side_effect=ValueError('packaged image mismatch')), \
+                patch.object(workflow, 'usb_command') as usb, \
+                patch.object(workflow, 'prompt') as prompt, \
+                patch.object(workflow, 'qualify_secondary') as secondary:
+            self.assertEqual(workflow.main(['install']), 1)
+        usb.assert_not_called()
+        prompt.assert_not_called()
+        secondary.assert_not_called()
+
     def test_default_is_offline(self):
         with patch.object(workflow, 'preflight') as offline, \
                 patch.object(workflow, 'install') as install:

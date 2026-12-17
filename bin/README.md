@@ -18,6 +18,7 @@ A prebuilt ULX3S-12F monitor ELF is included in `bin/`. For firmware loading, pr
 | `fpga_ulx3s_85f-25MHz-640x480.bit` | Prebuilt ULX3S-85F Hazard3 SoC and HDMI Doom bitstream, named for the 25 MHz / 640x480 configuration. Target device: `LFE5U-85F-6CABGA381` (speed grade 6). |
 | `fpga_ulx3s_85f.bit` | Prebuilt ULX3S-85F Hazard3 SoC and HDMI Doom bitstream. Target device: `LFE5UM5G-85F-8CABGA381` (ECP5-5G, speed grade 8). Do not substitute this for the speed grade 6 build. |
 | `fpga_ulx4m_ld.bit` | Prebuilt ULX4M-LD FPGA bitstream. Target device: `LFE5UM-85F-8CABGA381`. |
+| `fpga_ulx5m_gs_FWPM-SRAM-ONLY.bit` | FWPM maintenance writer, USB revision `0003`. **SRAM only. Never install in flash.** |
 | `fpga_ulx5m_gs_blinky.bit` | ULX5M-GS minimal walking-LED secondary image for independent secondary boot and DFU/readback diagnostics. No USB runtime DETACH interface. |
 | `fpga_ulx5m_gs_bootloader.bit` | ULX5M-GS SERV USB DFU primary, FWTF-RUNTIME profile, USB revision `0002`. Intended for flash address `0x000000` using the guarded runtime installation workflow. |
 | `fpga_ulx5m_gs_bringup.bit` | ULX5M-GS V005 GateMate SRAM-only hardware test for JTAG configuration, PLL lock, and LED heartbeat. No CPU, USB DFU, or flash programming. |
@@ -40,7 +41,7 @@ A prebuilt ULX3S-12F monitor ELF is included in `bin/`. For firmware loading, pr
 | `openFPGALoader-v1.1.1.exe` | v1.1.1 compiled from [tag/v1.1.1](https://github.com/trabucayre/openFPGALoader/releases/tag/v1.1.1)  Source: https://github.com/trabucayre/openFPGALoader |
 | `openFPGALoader-v1.2.0-ulx5m-rxfix.1.exe` | Windows executable, modified v1.2.0-ulx5m-rxfix.1. Source: [fork commit c1c588e](https://github.com/gojimmypi/openFPGALoader/commit/c1c588ee29b8a03dceacf395f4dd361f0216e586). GateMate/Tigard JTAG-SPI flash read verified; modified flash writes not qualified. |
 | `openFPGALoader-v1.2.0.exe` | v1.2.0 compiled from [tag/v1.2.0](https://github.com/trabucayre/openFPGALoader/releases/tag/v1.2.0). Source: https://github.com/trabucayre/openFPGALoader |
-| `openFPGALoader.exe` | Default Windows FPGA programming utility; byte-identical to `openFPGALoader-v1.2.0.exe` in the current inventory. v1.2.0 compiled from [tag/v1.2.0](https://github.com/trabucayre/openFPGALoader/releases/tag/v1.2.0). Source: https://github.com/trabucayre/openFPGALoader |
+| `openFPGALoader.exe` | Default Windows FPGA programming utility: `v1.2.0-gojimmypi.1+6396a74`, built from [test fork commit 6396a74](https://github.com/gojimmypi-test/openFPGALoader/commit/6396a74). Standalone static Windows build. ULX5M/Tigard full-chip erase, restore, independent verification and boot qualified on predecessor `43b12de`; the versioned build passed SRAM programming at 1 MHz. See `scripts/openfpgaloader_defaults.py` for the pinned identity. The stock `openFPGALoader-v1.2.0.exe` remains the historical reference. |
 | `openocd.exe` | OpenOCD JTAG debug server. It provides the connection between the FPGA JTAG interface and RISC-V GDB. |
 | `putty.exe` | Windows serial-terminal utility for viewing the Hazard3 console and interacting with the running firmware. |
 | `README.md` | This file. |
@@ -77,12 +78,17 @@ The packaged primary and runtime secondary target ULX5M-GS V005. Both were built
 
 | Packaged image | Build output under `bootloader-serv/build-ulx5m-gs/` | Flash start | Bytes | SHA-256 |
 |---|---|---|---:|---|
-| `fpga_ulx5m_gs_bootloader.bit` | `bootloader/top_ulx5m_gs_bootloader-PACK-ONLY.bit` | `0x000000` | 359659 | `ca6a91932dbf89119610c4e94a6113524f8c90cd416e819a0d3397bc9231e898` |
+| `fpga_ulx5m_gs_bootloader.bit` | `bootloader/top_ulx5m_gs_bootloader-PACK-ONLY.bit` | `0x000000` | 357524 | `449bedd8475ca2f0f9c5d2ad528fcd975bca8fe0ae1d899195b41166f0c938a4` |
 | `fpga_ulx5m_gs_runtime.bit` | `runtime-secondary/top_ulx5m_gs_runtime_secondary-SOURCE-CANDIDATE.bit` | `0x201000` | 297018 | `285ebc693b9625e605240e5e917b0b5aeeb144859db3d361fc9fe3c62b7c7e0d` |
+| `fpga_ulx5m_gs_FWPM-SRAM-ONLY.bit` | `maintenance/top_ulx5m_gs_bootloader-SRAM-MAINTENANCE.bit` | **SRAM only** | 361610 | `67276add53f7f57c8976efa83724aece4a5ad7c28b54b810f4e773ede9ccd627` |
+
+See the [release record](../bootloader-serv/ulx5m-gs-dfu-runtime.md#qualified-v005-release) for source commits, reproduction and physical results. FWPM runs from volatile SRAM but can program the primary partition when explicitly armed. Never pass it to a flash programmer or secondary updater.
 
 The primary supports persistent DFU recovery and a host claim during its approximately 11-second startup window. Normal startup loads the runtime secondary, which displays walking LEDs. The runtime accepts USB DFU_DETACH; the host then rediscovers and claims the primary on the same physical USB port. The standalone blinky image does not support USB-only return.
 
-Use [`scripts/factory-install-ulx5m-bootloader.py`](../scripts/README.md#programming-and-debugging) for guarded installation. The default command validates both packaged images offline; `install` requires separate flash-write authorizations and hardware checks. No FPGA toolchain is required for the packaged pair. Developers can select both locally qualified build outputs with `--from-build`. New or erased boards and boards with an existing GateMate primary are supported, including an absent secondary. Use `test-factory-flash` for non-writing factory inspection with independent native SPI and JTAG reads. Do not pass the primary as a secondary DFU payload. The PicoRV32 USB probe is no longer packaged.
+Use [`scripts/factory-install-ulx5m-bootloader.py`](../scripts/README.md#programming-and-debugging) for guarded installation. The default command validates both packaged images offline; `install` requires separate flash-write authorizations and hardware checks. No FPGA toolchain is required for the packaged pair. Developers can select both locally qualified build outputs with `--from-build`. The new guided installation path is intended for new or erased boards and boards with an existing GateMate primary, including an absent secondary; end-to-end hardware qualification of this path remains pending. Use `test-factory-flash` for non-writing factory inspection with independent native SPI and JTAG reads. Do not pass the primary as a secondary DFU payload. The PicoRV32 USB probe is no longer packaged.
+
+For an existing USB-readable primary and runtime, the separate [guarded native USB primary installation](../scripts/README.md#guarded-native-usb-primary-installation) requires source-qualified artifacts and preserves the secondary.
 
 ## Examples
 

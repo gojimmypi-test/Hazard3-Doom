@@ -12,9 +12,9 @@ Project version: v0.2.1
 
 Git source: current index (`git ls-files --cached`)
 
-Files inventoried: 129
+Files inventoried: 130
 
-Total bytes: 1200377
+Total bytes: 1220803
 
 ## Verification
 
@@ -27,7 +27,7 @@ should be identified before a public release.
 
 | Path | Bytes | SHA-256 | Component | Kind |
 |---|---:|---|---|---|
-| `README.md` | 64720 | `b55c9b399ce8bdb2b3622961167a74278471e1a1772c813f3a5a33ab0da74e44` | REVIEW | Markdown documentation |
+| `README.md` | 66081 | `f4006d3a60abae819aea2aae54f64b2418c30a3ad74d159d23c8406d5a6ebda0` | REVIEW | Markdown documentation |
 | `apply-doom-noncombat.py` | 6775 | `3a8062684727b572d903c3a53ef729d64438b6f3c2bdfdd5c426bfe5bec08658` | REVIEW | File |
 | `build-coremark.sh` | 7696 | `bf3456ab3951439cde96e6301f961526893f80e51e02ca5d19f0de933008e2f6` | REVIEW | Shell script |
 | `build-doom-noncombat.sh` | 5708 | `1a904b485825762b1502ede99245f64db1121e3d8a3d2fee944fad9a08218b23` | REVIEW | Shell script |
@@ -60,7 +60,7 @@ should be identified before a public release.
 | `dev-prompt.cmd` | 3874 | `1159bbdaf78a2e185ec8cf0d41b2fe836274c0d32ff9aa0c550f203cb42bbab5` | REVIEW | File |
 | `doomgeneric-version.sh` | 1591 | `e461166288862ba39a5d5bbd4237b696ccb11153038ba3011665ad636c917971` | REVIEW | Shell script |
 | `ecp5-board-defaults.sh` | 11285 | `ec416936263335c29849b10320df8efa668bd111b8a282199e2950f1aa1790ce` | REVIEW | Shell script |
-| `factory-install-ulx5m-bootloader.py` | 26607 | `aeaf6a3b9b60eb20d39d4ef857c2467eca23d8e2d759feb83e7f483ee7d02aef` | REVIEW | File |
+| `factory-install-ulx5m-bootloader.py` | 26685 | `ef3dfed6890ce9c9799a5c91913b5dbdb1be0c465f2e7fdc9da5726466f257e7` | REVIEW | File |
 | `fix-hazard3-symlink.ps1` | 2274 | `32cdc98247b98b9aeb0ac9b5a6bca1ec8f34d9cc455b27744ea49c5c4bda3654` | REVIEW | File |
 | `flash-ulx3s-persistent.sh` | 2500 | `dd42cfef70be760312f31bb7ae4de1273814e3d586d0c1f4b9c2c0efbddb9c7c` | REVIEW | Shell script |
 | `full-clean.sh` | 6201 | `2e167df0d07e94a30dbb12b489ed27154f17f6117e67352ff62b18559c9fef8e` | REVIEW | Shell script |
@@ -95,6 +95,7 @@ should be identified before a public release.
 | `load-fpga-bitstream.bat` | 2682 | `b353e67ed74dcaf90b2edb349ab58dfcb5e9ee484b28f3ca031c8cf5599ed957` | REVIEW | File |
 | `make-boot-hex.py` | 2775 | `1f0eb80ad684ed1303fca182eec9b0160c8e20cd165dc8cf710a5c38ec2696f2` | REVIEW | File |
 | `merge-sweep-history.py` | 1464 | `9e83ea5aaa7093ad67ebed3659ff18f34045d3e6caaa3622acbf0f97a8107fb4` | REVIEW | File |
+| `openfpgaloader_defaults.py` | 1527 | `1a6c2f69467d025e4c8fea14d8af5480c765f2714d8ab8b97be97902457e56ca` | REVIEW | File |
 | `oss-cad-suite-defaults.sh` | 1016 | `9798d616ea1cf41a4d831826f807b2b55d2dd40b2ccb3f399ae740b1bdd06683` | REVIEW | Shell script |
 | `peek-elf.sh` | 25041 | `d6893ccbb714025037dd4f416f455e9d49cd94d8732b6fec6eb82736b6223113` | REVIEW | Shell script |
 | `persistent-boot.sh` | 1783 | `6da366ecb4c43432ea35243c2b993e15b506afaa958a1405160d92f053c2247b` | REVIEW | Shell script |
@@ -142,7 +143,7 @@ should be identified before a public release.
 | `test-fixtures/fpga-regression/test-scripts.sh` | 135 | `0f69241a5527b42134442e6c4376dbc1c382e78992f33d0c3ca788be85927568` | REVIEW | Shell script |
 | `test-fpga-regression.py` | 8243 | `0c587745bb71ade0d2897c85d30035f2e38fa1b91d7f23e9eb7bd213daa3f1d4` | REVIEW | File |
 | `test-fpga-regression.sh` | 16276 | `ff2bb6eddaa6a25d92bab1f7829516e87de487de2922c54d6387c93ab0a0eaf7` | REVIEW | Shell script |
-| `test-install-ulx5m-runtime.py` | 32664 | `860ae2cee6c22b88310c3536dce20b6f518b131e27c66d59d1c26a351bc68fd9` | REVIEW | File |
+| `test-install-ulx5m-runtime.py` | 36850 | `a0fa399bb9693e38884e8522fa679a6c060606465af11e25118d2c27e18b8daa` | REVIEW | File |
 | `test-readthedocs.sh` | 15479 | `8057f8885ab56dac5aa359e7e32c4a3f6386376b59290cff8913ed3b846693cc` | REVIEW | Shell script |
 | `test-scripts.sh` | 31008 | `05c73cab50be85b0f4a650402cd2a480510d8f93b1d6249fb9c1546009760068` | REVIEW | Shell script |
 | `test-sweep-ecp5-clocks.py` | 20431 | `ba68ea2aac4f08cae1bb8c49e041d1149ef9272a9f96512a1c994a54132e0df9` | REVIEW | File |
@@ -150,9 +151,9 @@ should be identified before a public release.
 | `test-ulx5m-gs-bootloader-toolchain.py` | 5948 | `7c9e5cb32c20e19922d063f5a21399568f181dbd14f948edb7b9a53d88350939` | REVIEW | File |
 | `test-ulx5m-serv-hardware.ps1` | 3240 | `eb028cda2d499010ce857758ee7353a3eb03e14204574e527fb7e5ad2b14846b` | REVIEW | File |
 | `test-ulx5m-serv.sh` | 9383 | `6a67e8680fbbf9b724941b0670609135e520f78b135c9044c396faa1a07d736b` | REVIEW | Shell script |
-| `test-ulx5m-usb-maintenance.py` | 9020 | `9f219ca78661f2e61372b14555e9b3f86d332278122bb062934474d82fafa756` | REVIEW | File |
+| `test-ulx5m-usb-maintenance.py` | 10559 | `f64a232a658d6b9d38387b644aef780500609502da9f53abdc84cf8b4d797eec` | REVIEW | File |
 | `test-ulx5m-usb-primary-install.py` | 9159 | `3eb2e8b4fdec6ebe93891ff2988bdaaba15f50978af8a1cbcd2eee6abedc5c09` | REVIEW | File |
 | `ulx4m-bootloader.sh` | 30139 | `70842c33881cf42c62d4a290084effed82128d686c71ae957f56347a5e92a8f1` | REVIEW | Shell script |
-| `ulx5m-usb-maintenance.py` | 13996 | `f55c21cefbd8d0c69d569ebee93d60fc72d64cab7bdd22c6b229f239e80705eb` | REVIEW | File |
+| `ulx5m-usb-maintenance.py` | 14847 | `c2bf123b57bf196701ff2ae9dcd016d0df146c283572acab40169b26c2ab94ae` | REVIEW | File |
 | `ulx5m-usb-primary-install.py` | 14985 | `742355263a4660534a516f0fdc6d27f9c8309cd0fcfdf3f43f969cd425084fa9` | REVIEW | File |
 | `watch-ecp5-sweep-results.sh` | 20327 | `9b191ede106531e262de48dcc9fd2645ae70f21bf0d129e25ca7eb6517a37f1e` | REVIEW | Shell script |

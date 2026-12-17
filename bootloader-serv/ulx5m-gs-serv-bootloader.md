@@ -357,7 +357,9 @@ python3 tests/ulx5m_flash_install.py install \
 normal setup or merely to test new DFU firmware.** It is a maintenance
 operation that changes persistent flash, not a prerequisite for SRAM and
 USB testing. Use the canonical factory installer for an erased/missing
-secondary or a blank chip instead of the legacy invocation above. Preserve
+secondary or a blank chip instead of the legacy invocation above. The full
+guided factory installation path still requires end-to-end hardware
+qualification and separate write authorization. Preserve
 `build-ulx5m-gs/flash-install-*` recovery sessions outside the build tree
 before cleaning or rebuilding. Restoring a recorded primary requires the
 separate guarded `restore` mode and its explicit authorization; it cannot
