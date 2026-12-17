@@ -2,6 +2,7 @@
 """Pure-Python offline integrity and fail-closed qualification tests."""
 from pathlib import Path
 import json
+import zipfile
 import subprocess
 import unittest
 from unittest import mock
@@ -404,6 +405,57 @@ class BootloaderOffline(unittest.TestCase):
                 self.assertEqual(json.loads((session / 'manifest.json').read_text())['state'], 'RECOVERY_REQUIRED')
                 self.assertEqual((session / 'flash-before-a.bin').read_bytes(), original)
                 self.assertEqual((session / 'flash-before-b.bin').read_bytes(), original)
+
+    def test_diagnostic_install_pinned_artifact_and_full_reference(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            artifact = root / 'diagnostic.zip'
+            reference = root / 'original.bin'
+            image = bytes.fromhex('d901ed96') + b'D' * 9996
+            original = bytes.fromhex('d901ed96') + b'R' * (installer.FLASH_SIZE - 4)
+            reference.write_bytes(original)
+            wanted = installer.expected_flash(original, image)
+            with zipfile.ZipFile(artifact, 'w') as archive:
+                archive.writestr('top_ulx5m_gs_bootloader-STARTUP-DIAGNOSTIC.bit', image)
+                archive.writestr('build.ok', json.dumps({
+                    'seed': 160, 'profile': 'FWTF-RUNTIME-STARTUP-DIAG',
+                    'sha256': sha(image),
+                }))
+            def dump(path, reference=None):
+                value = wanted if path.name == 'flash-after.bin' else original
+                if reference is not None:
+                    self.assertEqual(value, reference)
+                path.write_bytes(value)
+                return value
+            with mock.patch.multiple(
+                    installer, DIAG_ARCHIVE_SHA256=sha(artifact.read_bytes()),
+                    DIAG_IMAGE_SHA256=sha(image), DIAG_IMAGE_BYTES=len(image),
+                    DIAG_ORIGINAL_SHA256=sha(original), BUILD=root), \
+                    mock.patch.object(installer, 'detect') as detect, \
+                    mock.patch.object(installer, 'dump', side_effect=dump), \
+                    mock.patch.object(installer, 'program') as program:
+                self.assertEqual(installer.diagnostic_candidate(artifact), (image, 160))
+                args = ['diagnostic-install', '--artifact', str(artifact),
+                        '--native-reference', str(reference), '--confirm']
+                self.assertEqual(installer.main(args + ['INVALID']), 1)
+                detect.assert_not_called()
+                program.assert_not_called()
+                reference.write_bytes(b'wrong')
+                self.assertEqual(installer.main(args + [installer.CONFIRM_DIAGNOSTIC]), 1)
+                detect.assert_not_called()
+                program.assert_not_called()
+                reference.write_bytes(original)
+                self.assertEqual(installer.main(args + [installer.CONFIRM_DIAGNOSTIC]), 0)
+                program.assert_called_once()
+                payload = program.call_args.args[0]
+                self.assertEqual(payload.read_bytes(), wanted[:installer.PRIMARY_SIZE])
+                session = payload.parent
+                self.assertEqual((session / 'flash-before-a.bin').read_bytes(), original)
+                self.assertEqual((session / 'flash-before-b.bin').read_bytes(), original)
+                self.assertEqual((session / 'flash-after.bin').read_bytes(), wanted)
+                artifact.write_bytes(b'wrong')
+                with self.assertRaisesRegex(ValueError, 'archive differs'):
+                    installer.diagnostic_candidate(artifact)
 
     def test_guarded_installer_preflight_and_stale_stamp(self):
         with tempfile.TemporaryDirectory() as td:
