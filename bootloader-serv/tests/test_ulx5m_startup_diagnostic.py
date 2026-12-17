@@ -1,18 +1,33 @@
 """Offline pin mapping and build isolation regression."""
+import os
 from pathlib import Path
 import re
 import subprocess
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class StartupDiagnostic(unittest.TestCase):
-    def settings(self, *args):
+    def run_make(self, *args, flags=("-s",)):
+        # These subprocesses inspect independent build profiles, not sub-makes
+        # of the current profile. GNU make exports command-line assignments
+        # both directly and through MAKEFLAGS/MAKEOVERRIDES.
+        env = os.environ.copy()
+        for name in (
+            "MAKEFLAGS", "MFLAGS", "GNUMAKEFLAGS", "MAKEOVERRIDES",
+            "MAKELEVEL", "MAKEFILES", "STARTUP_DIAG", "DFU_FULL_IMAGE",
+            "RUNTIME_WINDOW", "SEED",
+        ):
+            env.pop(name, None)
         return subprocess.run(
-            ["make", "-s", "-f", "Makefile.ulx5m-gs", "show-settings", *args],
-            cwd=ROOT, text=True, capture_output=True,
+            ["make", *flags, "-f", "Makefile.ulx5m-gs", "show-settings", *args],
+            cwd=ROOT, env=env, text=True, capture_output=True,
         )
+
+    def settings(self, *args):
+        return self.run_make(*args)
 
     def test_pin_overlay(self):
         pattern = r'Loc\s*=\s*"([^"]+)"'
@@ -49,10 +64,7 @@ class StartupDiagnostic(unittest.TestCase):
             (["STARTUP_DIAG=1", "DFU_FULL_IMAGE=1", "RUNTIME_WINDOW=1"],
              "startup-diagnostic-test", "test"),
         ):
-            result = subprocess.run(
-                ["make", "-pn", "-f", "Makefile.ulx5m-gs", "show-settings", *args],
-                cwd=ROOT, text=True, capture_output=True,
-            )
+            result = self.run_make(*args, flags=("-pn",))
             self.assertEqual(result.returncode, 0, result.stderr)
             rule = next(line for line in result.stdout.splitlines()
                         if line.startswith("build:"))
@@ -60,6 +72,16 @@ class StartupDiagnostic(unittest.TestCase):
             self.assertIn(expected, prerequisites)
             self.assertIn("verify-serv", prerequisites)
             self.assertNotIn(forbidden, prerequisites)
+
+    def test_parent_make_environment(self):
+        with mock.patch.dict(os.environ, {
+            "MAKEFLAGS": " -- STARTUP_DIAG=1 DFU_FULL_IMAGE=1 RUNTIME_WINDOW=1 SEED=160",
+            "STARTUP_DIAG": "1", "DFU_FULL_IMAGE": "1", "RUNTIME_WINDOW": "1",
+            "SEED": "160",
+        }):
+            self.test_production_default()
+            self.test_build_prerequisites()
+            self.test_reject_wrong_profile()
 
     def test_reject_wrong_profile(self):
         self.assertNotEqual(self.settings("STARTUP_DIAG=1").returncode, 0)
