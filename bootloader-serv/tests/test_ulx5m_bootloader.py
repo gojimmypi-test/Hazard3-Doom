@@ -83,9 +83,12 @@ class BootloaderOffline(unittest.TestCase):
         self.assertNotIn('openFPGALoader', mk)
         self.assertNotIn('dfu-util', mk)
         self.assertNotIn('ULX5M_V79', top)
-        # The isolated maintenance profile is the only conditional top variant.
-        self.assertEqual(top.count('`ifdef'), 2)
+        # Only the isolated maintenance and opt-in startup diagnostic variants.
+        self.assertEqual(top.count('`ifdef'), 5)
         self.assertEqual(top.count('`ifdef ULX5M_PRIMARY_MAINTENANCE'), 2)
+        self.assertEqual(top.count('`ifdef ULX5M_STARTUP_DIAG'), 3)
+        self.assertEqual(top.count('`elsif'), 1)
+        self.assertEqual(top.count('`elsif ULX5M_STARTUP_DIAG'), 1)
         self.assertIn('PRIMARY_MAINTENANCE=0', mk)
         self.assertIn('MAINT_RUN := $(OUT)/maintenance', mk)
         self.assertIn('module top_ulx5m_gs_bootloader (', top)

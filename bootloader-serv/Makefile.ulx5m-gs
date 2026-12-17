@@ -45,7 +45,11 @@ SERV_DIR ?= third_party/serv
 SERV_TAG := 1.4.0
 SERV_COMMIT := 7d9cde4
 OUT := build-ulx5m-gs
-RUN := $(OUT)/$(if $(filter 1,$(STARTUP_DIAG)),startup-diagnostic,bootloader)
+ifeq ($(STARTUP_DIAG),1)
+RUN := $(OUT)/startup-diagnostic
+else
+RUN := $(OUT)/bootloader
+endif
 TOP := top_ulx5m_gs_bootloader
 BASE_CCF := data/ulx5m-gs.ccf
 DIAG_PINOUT := data/ulx5m-gs-startup-diagnostic.ccf
@@ -56,7 +60,11 @@ FW := $(RUN)/ulx5m_bootloader.hex
 CMD := $(RUN)/cmd.hex
 JSON := $(RUN)/$(TOP).json
 IMPL := $(RUN)/$(TOP).txt
-BIT := $(RUN)/$(TOP)-$(if $(filter 1,$(STARTUP_DIAG)),STARTUP-DIAGNOSTIC,PACK-ONLY).bit
+ifeq ($(STARTUP_DIAG),1)
+BIT := $(RUN)/$(TOP)-STARTUP-DIAGNOSTIC.bit
+else
+BIT := $(RUN)/$(TOP)-PACK-ONLY.bit
+endif
 LOG := $(RUN)/pnr.log
 SOURCE := $(RUN)/source.sha256
 STAMP := $(RUN)/build.ok
