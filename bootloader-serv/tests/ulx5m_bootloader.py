@@ -196,6 +196,11 @@ def qualify(args):
     check_clock_topology(data)
     if len(cells_by_type(data, 'CC_BRAM_20K')) + len(cells_by_type(data, 'CC_BRAM_40K')) < 4:
         raise ValueError('SERV/USB BRAM structure missing')
+    if args.profile == 'FWTF-RUNTIME-STARTUP-DIAG':
+        port = data['modules']['top_ulx5m_gs_bootloader']['ports'].get('startup_diag')
+        if not port or port.get('direction') != 'output' or len(port.get('bits', [])) != 6:
+            raise ValueError('startup diagnostic output missing or changed')
+        print('[PASS] six startup diagnostic output bits')
     clocks = check_timing(args.pnr_log.read_text(encoding='utf-8'))
     print('[PASS] %s primary: %d bytes; SHA256 %s' %
           (args.profile, len(packed), sha(packed)))
@@ -310,12 +315,12 @@ def parser_main(argv=None):
     st.add_argument('--bit', required=True, type=Path)
     st.add_argument('--output', required=True, type=Path)
     st.add_argument('--seed', type=int, required=True)
-    st.add_argument('--profile', choices=('FWTN', 'FWTF', 'FWTN-RUNTIME', 'FWTF-RUNTIME', 'FWPM'))
+    st.add_argument('--profile', choices=('FWTN', 'FWTF', 'FWTN-RUNTIME', 'FWTF-RUNTIME', 'FWTF-RUNTIME-STARTUP-DIAG', 'FWPM'))
     q = sub.add_parser('qualify')
     for flag in ('bit', 'hex', 'json', 'pnr-log', 'source-sha', 'stamp'):
         q.add_argument('--' + flag, required=True, type=Path)
     q.add_argument('--seed', type=int, required=True)
-    q.add_argument('--profile', choices=('FWTN', 'FWTF', 'FWTN-RUNTIME', 'FWTF-RUNTIME'), required=True)
+    q.add_argument('--profile', choices=('FWTN', 'FWTF', 'FWTN-RUNTIME', 'FWTF-RUNTIME', 'FWTF-RUNTIME-STARTUP-DIAG'), required=True)
     q.add_argument('--inputs', nargs='+', required=True)
     n = sub.add_parser('qualify-native')
     for flag in ('bit', 'json', 'pnr-log', 'source-sha', 'stamp'):
