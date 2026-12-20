@@ -35,7 +35,7 @@ def sample_netlist():
         'clocks.cfg_clock_i': {'type': 'CC_BUFG',
                                'connections': {'I': [2], 'O': [3]}},
         'clocks.pll_i': {'type': 'CC_PLL_ADV',
-                         'parameters': {bank: format(0x01cb01106400140508103082, '096b')
+                         'parameters': {bank: format(0x01cb01106400640408206082, '096b')
                                         for bank in ('PLL_CFG_A', 'PLL_CFG_B')},
                          'connections': {'CLK_REF': [2], 'CLK0': [4]}},
         'clocks.bufg_i': {'type': 'CC_BUFG',
@@ -222,12 +222,19 @@ class BootloaderOffline(unittest.TestCase):
             derive_image(packed[:-1])
 
     def test_exact_usb_pll_guard(self):
-        for failure in ('legacy', 'wrong-a', 'wrong-b', 'missing', 'extra'):
+        for failure in ('legacy', 'old-a', 'old-b', 'old-both',
+                        'wrong-a', 'wrong-b', 'missing', 'extra'):
             data = sample_netlist()
             cells = data['modules']['top_ulx5m_gs_bootloader']['cells']
             pll = cells['clocks.pll_i']
             if failure == 'legacy':
                 pll['type'] = 'CC_PLL'
+            elif failure.startswith('old-'):
+                old = format(0x01cb01106400140508103082, '096b')
+                if failure in ('old-a', 'old-both'):
+                    pll['parameters']['PLL_CFG_A'] = old
+                if failure in ('old-b', 'old-both'):
+                    pll['parameters']['PLL_CFG_B'] = old
             elif failure == 'wrong-a':
                 pll['parameters']['PLL_CFG_A'] = '0' * 96
             elif failure == 'wrong-b':

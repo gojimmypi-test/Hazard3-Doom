@@ -35,13 +35,14 @@ module sysmgr_gatemate (
     );
 
     // nextpnr ff473630 selected 47.5 MHz for CC_PLL (including
-    // LOW_JITTER=0). Pin the experimentally exercised internal-feedback
-    // divider configuration: K=5, N1=12, N2=16, M1=2, M2=5, PDIV1=2.
-    // DCO=1920 MHz; CLK0=25*12*16/(5*2*2*5)=48 MHz nominal.
+    // LOW_JITTER=0). Pin the revised internal-feedback configuration
+    // exercised in the December 18 startup diagnostic: nominal DCO=1536 MHz,
+    // CLK0=1536/32=48 MHz. Physical frequency/long-run lock qualification
+    // is pending; this does not fix cold-start SPI configuration failures.
     // Both banks identical; no dynamic configuration or external feedback.
     CC_PLL_ADV #(
-        .PLL_CFG_A(96'h01cb01106400140508103082),
-        .PLL_CFG_B(96'h01cb01106400140508103082)
+        .PLL_CFG_A(96'h01cb01106400640408206082),
+        .PLL_CFG_B(96'h01cb01106400640408206082)
     ) pll_i (
         .CLK_REF(clk_ref),
         .USR_CLK_REF(1'b0),
