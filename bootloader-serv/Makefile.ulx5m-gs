@@ -298,6 +298,7 @@ build:
 	      -o ccf=$(abspath $(CCF)) -o out=$(abspath $(IMPL)) \
 	      --sdc $(abspath $(SDC)) --router router2 \
 	      --placer-heap-beta=$(HEAP_BETA) $(NEXTPNR_EXTRA_ARGS) --seed $(SEED) -l $(abspath $(LOG)); \
+	    $(PYTHON) ../scripts/check-ulx5m-por-pin.py --ccf $(CCF) --pnr-log $(LOG); \
 	    $(GMPACK) --reconfig --bootaddr 2101248 \
 	      $(abspath $(IMPL)) $(abspath $(BIT)); \
 	    if $(PYTHON) $(CLI) derive --bit $(BIT) --hex $(CMD) --check; then \
@@ -335,6 +336,7 @@ native-secondary-build: native-secondary-test
 	    -o ccf=$(abspath $(NATIVE_CCF)) -o out=$(abspath $(NATIVE_IMPL)) \
 	    --sdc $(abspath $(SDC)) --router router2 \
 	    --placer-heap-beta=$(HEAP_BETA) $(NEXTPNR_EXTRA_ARGS) --seed $(SEED) -l $(abspath $(NATIVE_LOG)); \
+	  $(PYTHON) ../scripts/check-ulx5m-por-pin.py --ccf $(NATIVE_CCF) --pnr-log $(NATIVE_LOG); \
 	  $(GMPACK) $(abspath $(NATIVE_IMPL)) $(abspath $(NATIVE_BIT)); \
 	  $(PYTHON) $(CLI) fingerprint --output $(NATIVE_SOURCE) --inputs $(NATIVE_INPUTS); \
 	  $(PYTHON) $(CLI) stamp --bit $(NATIVE_BIT) --output $(NATIVE_STAMP) --seed $(SEED); \
@@ -412,6 +414,7 @@ runtime-secondary-build: runtime-secondary-test verify-serv $(SERV_RTL) $(MC) $(
 	      -o ccf=$(abspath $(RUNTIME_CCF)) -o out=$(abspath $(RUNTIME_IMPL)) \
 	      --sdc $(abspath $(SDC)) --router router2 \
 	      --placer-heap-beta=$(HEAP_BETA) $(NEXTPNR_EXTRA_ARGS) --seed $(SEED) -l $(abspath $(RUNTIME_LOG)); \
+	    $(PYTHON) ../scripts/check-ulx5m-por-pin.py --ccf $(RUNTIME_CCF) --pnr-log $(RUNTIME_LOG); \
 	    $(GMPACK) --reconfig --bootaddr 0 $(abspath $(RUNTIME_IMPL)) $(abspath $(RUNTIME_BIT)); \
 	    if $(PYTHON) $(RUNTIME_CLI) derive --bit $(RUNTIME_BIT) --hex $(RUNTIME_CMD) --check; then \
 	      $(PYTHON) $(CLI) fingerprint --output $(RUNTIME_RUN)/source.sha256 --inputs $(RUNTIME_INPUTS); \
@@ -471,6 +474,7 @@ maintenance-build: maintenance-host-test verify-serv $(SERV_RTL) $(MC) $(MAINT_F
 	    -o ccf=$(abspath $(CCF)) -o out=$(abspath $(MAINT_RUN)/$(TOP).txt) \
 	    --sdc $(abspath $(SDC)) --router router2 --placer-heap-beta=$(HEAP_BETA) \
 	    $(NEXTPNR_EXTRA_ARGS) --seed $(SEED) -l $(abspath $(MAINT_LOG)); \
+	  $(PYTHON) ../scripts/check-ulx5m-por-pin.py --ccf $(CCF) --pnr-log $(MAINT_LOG); \
 	  $(GMPACK) $(abspath $(MAINT_RUN)/$(TOP).txt) $(abspath $(MAINT_BIT)); \
 	  $(PYTHON) $(CLI) fingerprint --output $(MAINT_SOURCE) --inputs $(MAINT_INPUTS); \
 	  $(PYTHON) $(CLI) stamp --bit $(MAINT_BIT) --output $(MAINT_STAMP) --seed $(SEED) --profile FWPM; \
