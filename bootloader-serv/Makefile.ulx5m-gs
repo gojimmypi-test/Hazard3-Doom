@@ -300,10 +300,13 @@ build:
 	      --placer-heap-beta=$(HEAP_BETA) $(NEXTPNR_EXTRA_ARGS) --seed $(SEED) -l $(abspath $(LOG)); \
 	    $(GMPACK) --reconfig --bootaddr 2101248 \
 	      $(abspath $(IMPL)) $(abspath $(BIT)); \
-	    if $(PYTHON) $(CLI) derive --bit $(BIT) --hex $(CMD) --check; then \
+	    if $(PYTHON) $(CLI) derive --bit $(BIT) --hex $(CMD) --check-convergence; then \
 	      $(PYTHON) $(CLI) fingerprint --output $(SOURCE) --inputs $(FINGERPRINT); \
 	      $(PYTHON) $(CLI) stamp --bit $(BIT) --output $(STAMP) --seed $(SEED) --profile $(FW_PROFILE); \
 	      echo '[PASS] Image-derived ROM matches packed primary'; exit 0; \
+	    else \
+	      rc=$?; \
+	      if [ "$rc" -ne 3 ]; then rm -f -- $(BIT) $(SOURCE) $(STAMP); exit "$rc"; fi; \
 	    fi; \
 	    $(PYTHON) $(CLI) derive --bit $(BIT) --hex $(CMD) --write; \
 	  done; \
@@ -413,10 +416,13 @@ runtime-secondary-build: runtime-secondary-test verify-serv $(SERV_RTL) $(MC) $(
 	      --sdc $(abspath $(SDC)) --router router2 \
 	      --placer-heap-beta=$(HEAP_BETA) $(NEXTPNR_EXTRA_ARGS) --seed $(SEED) -l $(abspath $(RUNTIME_LOG)); \
 	    $(GMPACK) --reconfig --bootaddr 0 $(abspath $(RUNTIME_IMPL)) $(abspath $(RUNTIME_BIT)); \
-	    if $(PYTHON) $(RUNTIME_CLI) derive --bit $(RUNTIME_BIT) --hex $(RUNTIME_CMD) --check; then \
+	    if $(PYTHON) $(RUNTIME_CLI) derive --bit $(RUNTIME_BIT) --hex $(RUNTIME_CMD) --check-convergence; then \
 	      $(PYTHON) $(CLI) fingerprint --output $(RUNTIME_RUN)/source.sha256 --inputs $(RUNTIME_INPUTS); \
 	      $(PYTHON) $(CLI) stamp --bit $(RUNTIME_BIT) --output $(RUNTIME_RUN)/build.ok --seed $(SEED); \
 	      $(MAKE) -f Makefile.ulx5m-gs runtime-secondary-qualify SEED=$(SEED); exit 0; \
+	    else \
+	      rc=$?; \
+	      if [ "$rc" -ne 3 ]; then rm -f -- $(RUNTIME_BIT) $(RUNTIME_RUN)/source.sha256 $(RUNTIME_RUN)/build.ok; exit "$rc"; fi; \
 	    fi; \
 	    $(PYTHON) $(RUNTIME_CLI) derive --bit $(RUNTIME_BIT) --hex $(RUNTIME_CMD); \
 	  done; \
