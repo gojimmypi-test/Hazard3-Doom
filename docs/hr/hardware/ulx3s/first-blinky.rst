@@ -21,7 +21,7 @@ matični direktorij, aktivirajte alate:
    cd ~/ulx3s-blinky
 
 2. Napišite Verilog
-------------------
+-------------------
 
 Izradite običnu tekstnu datoteku ``blinky.v``:
 

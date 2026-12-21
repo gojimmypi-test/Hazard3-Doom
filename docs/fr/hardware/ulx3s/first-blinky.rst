@@ -21,7 +21,7 @@ personnel, activez les outils :
    cd ~/ulx3s-blinky
 
 2. Écrire le Verilog
--------------------
+--------------------
 
 Créez un fichier texte nommé ``blinky.v`` :
 
