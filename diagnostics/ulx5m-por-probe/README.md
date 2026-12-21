@@ -22,27 +22,46 @@ state, the high-state behavior, or the cause of cold-start failures.
 Reconfiguring the GPIO bank may affect JTAG access; power cycling returns
 to normal configuration.
 
-## Preservation checkpoint
+## Preserved original artifacts
 
-The original files remain on D7 in the operator's
-`~/workspace/ULX5M-por-probe/` directory:
+The original Dec 18, 2026 source and bitstream were recovered and
+verified byte-for-byte. No replacement bitstream was generated.
 
-- `por_probe.v`
-- `por_probe.ccf`
-- `por_probe.bit`
+| File | Bytes | SHA-256 |
+|---|---:|---|
+| por_probe.v | 323 | `9e275ddadc0fc80db3b8cc7e2ab2a44a4cc883c2273c3a199cdb30dd9643d123` |
+| por_probe.ccf | 105 | `04d50a77b48e6a7a1e1a8fe4bc72555795debb767b02591cec4b78c1a32feb0d` |
+| fpga_ulx5m_gs_por_probe-SRAM-ONLY.bit | 1319 | `6f4b0299eb43e7947e16d1d4948c5e9384b1c4f44088e58f7651ac5213bac857` |
 
-The experimentally loaded bitstream was reported as SHA-256:
+The original binary is preserved under `bin/`.
 
-`6f4b0299eb43e7947e16d1d4948c5e9384b1c4f44088e58f7651ac5213bac857`
+## Original synthesis and routing evidence
 
-This draft has recovered source but **not** the original binary or exact
-source-file hashes. Before merge, compare the recovered files against the
-original D7 files, preserve their exact bytes, independently verify the
-binary hash and review the actual routed input-only assignment. Preserve
-the verified binary as `bin/fpga_ulx5m_gs_por_probe-SRAM-ONLY.bit` only
-after independent review and regenerate the bin inventory. Do not rebuild
-and label a replacement as the tested binary. Do not run a hardware test
-merely to recover the already-tested artifact.
+- OSS CAD Suite 2026-12-05.
+- Yosys 0.71+207, commit 1813f7b2b.
+- Target device CCGM1A1.
+- One CC_IBUF, two CC_OBUF and one CC_LUT1.
+- POR_EN input buffer pulls and keeper disabled.
+- por_i assigned to IO_WA_A3.
+- LED outputs assigned to IO_SB_A0 and IO_SB_B0.
+- GPIO.BANK_CFG = 1; GPIO.BANK_W2 = 1.
+- Routed input GPIO has INPUT_ENABLE = 1.
+- Routing completed normally; checksum 0x6d28e52d.
+
+The original netlist and routing evidence were reviewed.
+This was not an independent binary-level bitstream decode.
+
+## Production isolation
+
+All seven POR checker regression tests passed.
+The original diagnostic constraints and routing log were both
+correctly rejected by the unchanged production POR checker.
+
+The factory installer selects explicit primary and secondary
+filenames, not this diagnostic.
+
+No new hardware test, FPGA build or flash operation was performed
+during artifact preservation.
 
 ## Historical offline build
 
