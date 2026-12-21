@@ -4,6 +4,8 @@ This opt-in variant is for investigating cold startup stalls before USB attach.
 It does not change the production boot selection, PLL parameters, reset or flash logic.
 The already-proven factory installation is not repeated. A new placement can
 change the failure behavior, so a passing diagnostic image is not proof of a fix.
+For any separately approved physical test, first complete the
+[Hardware Test Preflight Checklist](../docs/hardware/ulx5m/hardware-test-preflight.rst).
 
 | Header pin | GPIO | FPGA pin | Signal |
 |---|---|---|---|
