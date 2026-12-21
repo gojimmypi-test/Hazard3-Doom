@@ -6,7 +6,7 @@ ball U1). It is not a bootloader, production design or SPI image.
 this procedure. It intentionally uses the otherwise reserved POR pin; it
 must not be added to any production build or weaken the POR safety gate.
 
-Recovered source from the Dec 18, 2026 experiment is included for review.
+Maintained source based on the Dec 18, 2026 experiment is included for review.
 It uses an input buffer with pulls and keeper disabled, and two active-high
 LED outputs:
 
@@ -25,15 +25,20 @@ to normal configuration.
 ## Preserved original artifacts
 
 The original Dec 18, 2026 source and bitstream were recovered and
-verified byte-for-byte. No replacement bitstream was generated.
+verified byte-for-byte. The hashes below identify the historical files,
+not the maintained Verilog and CCF in this directory. The exact original
+source bytes are retained in commit `f9d3ac45c039dd5b7e8450b610b4b73e7c96952d`.
+The maintained source restores the original PR safety comments and both
+`default_nettype` directives; the pin assignments and logic are unchanged.
+No replacement bitstream was generated.
 
-| File | Bytes | SHA-256 |
+| Historical file | Bytes | SHA-256 |
 |---|---:|---|
 | por_probe.v | 323 | `9e275ddadc0fc80db3b8cc7e2ab2a44a4cc883c2273c3a199cdb30dd9643d123` |
 | por_probe.ccf | 105 | `04d50a77b48e6a7a1e1a8fe4bc72555795debb767b02591cec4b78c1a32feb0d` |
 | fpga_ulx5m_gs_por_probe-SRAM-ONLY.bit | 1319 | `6f4b0299eb43e7947e16d1d4948c5e9384b1c4f44088e58f7651ac5213bac857` |
 
-The original binary is preserved under `bin/`.
+The [original binary](../../bin/fpga_ulx5m_gs_por_probe-SRAM-ONLY.bit) is preserved unchanged under `bin/`.
 
 ## Original synthesis and routing evidence
 
@@ -66,7 +71,9 @@ during artifact preservation.
 ## Historical offline build
 
 The original seed-160 build was reported using the following commands in
-the standalone diagnostic directory (no hardware operation):
+the standalone diagnostic directory with the historical source bytes
+(no hardware operation). This is not a claim that rebuilding maintained
+source reproduces the tested bitstream:
 
 ```sh
 yosys -p 'read_verilog por_probe.v; synth_gatemate -top top -luttree -nomx8 -json por_probe.json'
