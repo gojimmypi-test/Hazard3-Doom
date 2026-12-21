@@ -308,6 +308,8 @@ def parser_main(argv=None):
     choice = d.add_mutually_exclusive_group(required=True)
     choice.add_argument('--write', action='store_true')
     choice.add_argument('--check', action='store_true')
+    choice.add_argument('--check-convergence', action='store_true',
+                        help='Return 3 only for a valid packed ROM mismatch during iterative build')
     f = sub.add_parser('fingerprint')
     f.add_argument('--output', required=True, type=Path)
     f.add_argument('--inputs', nargs='+', required=True)
@@ -345,14 +347,17 @@ def parser_main(argv=None):
             print('[PASS] seeded command ROM; final-image verification still required')
         elif a.action == 'derive':
             rom = rom_text(derive_image(a.bit.read_bytes()))
-            if a.check:
+            if a.check or a.check_convergence:
                 if a.hex.read_text(encoding='ascii') != rom:
+                    if a.check_convergence:
+                        print('[RETRY] packed image command ROM differs; rebuild with derived ROM')
+                        return 3
                     raise ValueError('packed image command ROM does not match')
             else:
                 a.hex.parent.mkdir(parents=True, exist_ok=True)
                 a.hex.write_text(rom, encoding='ascii')
             print('[PASS] %s 27-byte image-derived ROM' %
-                  ('verified' if a.check else 'updated'))
+                  ('verified' if a.check or a.check_convergence else 'updated'))
         elif a.action == 'fingerprint':
             a.output.write_text(fingerprint(a.inputs), encoding='ascii')
             print('[PASS] captured %d source inputs' % len(a.inputs))
