@@ -6,6 +6,17 @@ use the same explicit CC_PLL_ADV. Both banks must be
 Do not revert to automatic CC_PLL: the earlier tool selected 47.5 MHz.
 The old explicit 1920 MHz DCO configuration is not accepted by the qualifier.
 
+The complete 96-bit field map, values, and reasons are documented beside
+`CC_PLL_ADV` in `rtl/sysmgr_gatemate.v`. The mapping and divider selection
+follow [nextpnr ff473630's GateMate packer](https://github.com/YosysHQ/nextpnr/blob/ff473630/himbaechel/uarch/gatemate/pack_clocking.cc)
+and its [PLL search](https://github.com/YosysHQ/nextpnr/blob/ff473630/himbaechel/uarch/gatemate/pll.cc).
+In particular, the packer interprets bit 87 (`PDIV0_MUX=1`) as the divided
+output path; do not substitute the bare PLL core diagram's mux polarity.
+The revised parameters change reference/PFD frequency from 5 to 1 MHz,
+DCO from 1920 to 1536 MHz and output division from 40 to 32. The nominal
+output stays 48 MHz. All non-divider settings are carried over unchanged,
+not independently optimized for this board.
+
 ## Evidence and limitations
 
 The December 18/19 V005 startup diagnostic investigation observed a loss of
@@ -27,8 +38,9 @@ hardware results do not automatically qualify a newly routed image.
 Use the existing pinned GateMate toolchain and seed 160. Require
 the exact configuration guard, successful routing at the unchanged 25/48 MHz
 constraints, source fingerprints, pack/command-ROM consistency and final
-image qualification for all four USB-bearing profiles. Do not relax timing
-or bypass a failed check. The native LED-only secondary has no PLL.
+image qualification for the four selected USB-bearing build profiles:
+runtime-capable primary, USB runtime secondary, SRAM-only maintenance and
+startup diagnostic. Do not relax timing or bypass a failed check. The native LED-only secondary has no PLL.
 The SERV regression workflow runs these profile builds without programming.
 
 ## Hardware acceptance (pending)

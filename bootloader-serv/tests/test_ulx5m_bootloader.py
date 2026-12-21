@@ -221,6 +221,40 @@ class BootloaderOffline(unittest.TestCase):
         with self.assertRaises(ValueError):
             derive_image(packed[:-1])
 
+    def test_rom_convergence_status_is_distinct_from_failure(self):
+        import contextlib
+        import io
+        from ulx5m_bootloader import parser_main
+        from ulx5m_runtime import main as runtime_main
+        with tempfile.TemporaryDirectory() as td:
+            bit = Path(td) / 'packed.bit'
+            cmd = Path(td) / 'cmd.hex'
+            for main, address in ((parser_main, BOOTADDR), (runtime_main, 0)):
+                with self.subTest(address=address):
+                    packed = (packet(CMD_CHG_STATUS, bytes.fromhex('1F100821C300000000000000')) +
+                              packet(CMD_CFGRST, b'\x00') +
+                              packet(CMD_JUMP, address.to_bytes(4, 'little')))
+                    if address == 0:
+                        packed = bytes.fromhex('d901ed96104dd6') + bytes(256) + packed
+                    bit.write_bytes(packed)
+                    cmd.write_text('00\n', encoding='ascii')
+                    base = ['derive', '--bit', str(bit), '--hex', str(cmd)]
+                    out, err = io.StringIO(), io.StringIO()
+                    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                        self.assertEqual(main(base + ['--check-convergence']), 3)
+                        self.assertIn('[RETRY]', out.getvalue())
+                        self.assertNotIn('[FAIL]', err.getvalue())
+                        self.assertEqual(cmd.read_text(), '00\n')
+                        self.assertEqual(main(base + ['--check']), 1)
+                        self.assertIn('[FAIL]', err.getvalue())
+                        self.assertEqual(main(base + (['--write'] if address else [])), 0)
+                        self.assertEqual(main(base + ['--check-convergence']), 0)
+                        bit.write_bytes(b'invalid')
+                        self.assertEqual(main(base + ['--check-convergence']), 1)
+                        bit.write_bytes(packed)
+                        cmd.unlink()
+                        self.assertEqual(main(base + ['--check-convergence']), 1)
+
     def test_exact_usb_pll_guard(self):
         for failure in ('legacy', 'old-a', 'old-b', 'old-both',
                         'wrong-a', 'wrong-b', 'missing', 'extra'):
