@@ -20,7 +20,7 @@ aktualne stranice odabrane verzije, a ne na povijesne snimke.
 .. _whats-new-2026-12-22-01:
 
 ULX5M-GS JP1 and POR_EN probe
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 * **Added:** :doc:`hardware/ulx5m/por-probe` - SRAM-only diagnostic walkthrough,
   verified JP1 open and closed LED observations, and a separate cold-start
