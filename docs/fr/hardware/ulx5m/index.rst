@@ -184,6 +184,7 @@ d'installation, de vérification et de récupération.
 
    serv-bootloader
    hardware-test-preflight
+   por-probe
 
 Dossiers d'essais historiques (en partie en anglais)
 ----------------------------------------------------

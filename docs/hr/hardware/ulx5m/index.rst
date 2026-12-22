@@ -177,6 +177,7 @@ Za instalaciju, rad i oporavak pogledajte :doc:`serv-bootloader`.
 
    serv-bootloader
    hardware-test-preflight
+   por-probe
 
 Povijesni zapisi ispitivanja (dijelom na engleskom)
 ---------------------------------------------------
