@@ -73,6 +73,10 @@ The native Linux `openFPGALoader` executable is not included in the current inve
 
 ## ULX5M-GS bootloader and runtime images
 
+The [production pair tested on December 24](ulx5m-gs/91444761/README.md)
+has its own hashes, build receipts and input manifests. The table below
+describes the earlier installer defaults. Keep these sets separate.
+
 The packaged primary and runtime secondary target ULX5M-GS V005. Both were built with seed 160 and OSS CAD Suite `2026-12-05`. Use SPI-active mode (SW1 OFF/OFF) for normal cold boot.
 
 | Packaged image | Build output under `bootloader-serv/build-ulx5m-gs/` | Flash start | Bytes | SHA-256 |
