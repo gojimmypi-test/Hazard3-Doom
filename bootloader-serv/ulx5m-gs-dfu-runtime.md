@@ -5,7 +5,7 @@ with a SERV-based USB DFU runtime interface. The LED-only secondary and the
 standard primary remain the default targets. The runtime does not implement
 flash reads, erase, writes or arbitrary configuration addresses.
 
-## BRAM recovery candidate (2026-12-23)
+## BRAM recovery and production acceptance (2026-12-24)
 
 The packaged release below is unchanged. On one V005 with JP1 closed,
 each recovery image passed one guarded SRAM load, USB enumeration,
@@ -19,9 +19,12 @@ build reproduced both tested binaries byte for byte.
 | Maintenance | FWPM disarmed | `d44b2d2f0f7761d2ca7cd27725b9cb4ee96ce2acff1626f612e8a7fa2b0a936d` |
 | Secondary runtime | DFU appIDLE | `940224921daf7de0eabb9bf421d85641fce1659481208a60694de8d069bf92dc` |
 
-**Pending for these changes** are normal primary hardware qualification,
-FPGA warm resets, cold starts, SPI boot and automatic handoff. USB bus
-resets leave the FPGA configured and do not exercise the startup copy.
+The [installed production pair](../bin/ulx5m-gs/91444761/README.md) passed
+full-chip readback, BTN2 recovery and 13 unassisted SPI starts. A powered
+reset returned to runtime with contact chatter during release. See the
+[qualification evidence and limitations](ULX5M-PLL-QUALIFICATION.md#production-acceptance-2026-12-24).
+USB bus resets leave the FPGA configured and do not exercise the startup copy.
+
 The workaround addresses observed corruption in initialized writable
 BRAM. Readback compares RAM with the same ROM used for copying, so it
 cannot detect matching corruption in both. The physical cause is unresolved.

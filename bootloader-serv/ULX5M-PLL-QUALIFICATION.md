@@ -29,9 +29,53 @@ single-board evidence, not a comparative reliability qualification.
 
 The same revised diagnostic was verified in primary flash, but its first
 autonomous cold boot failed. Delayed external reset recovered startup.
-Initial SPI configuration/POR remains a separate release blocker.
-The installed diagnostic image is not a production release image. Its
-hardware results do not automatically qualify a newly routed image.
+That failure predates the production pair below. The effect of POR
+on other hardware remains unresolved.
+
+## Production acceptance (2026-12-24)
+
+One ULX5M-GS V005 with JP1 closed ran the [archived production pair](../bin/ulx5m-gs/91444761/README.md)
+from source `914447610b705d12c2132ba6f2cfd25785708761`. The earlier
+primary diagnostic measured 47.999861 +/- 0.002401 MHz from the divided
+clock and maintained lock for 1802.017 seconds after acquisition.
+This measurement applies to the diagnostic only. The runtime clock was
+not measured independently.
+
+- In SRAM, maintenance and runtime each passed 20 USB bus resets and
+  10,000 read-only transfers. The exact production primary passed BTN2
+  admission and DFU retention. USB bus resets do not reload the FPGA.
+- Two matching 4 MiB backups preceded installation. Primary writes were
+  confined to `0x000000-0x07FFFF`, secondary writes to `0x201000-0x254FFF`.
+  Independent whole-chip reads matched the predicted bytes, including
+  erased padding and every protected byte. Full-chip hashes below include
+  board-specific preserved contents.
+- With SW1 OFF/OFF and JTAG disconnected, BTN2 boot before and after the
+  secondary update returned revision 0002 in dfuIDLE at 4 and 16 seconds
+  without a host claim.
+- All [13 unassisted cold starts](../bin/ulx5m-gs/91444761/cold-starts.csv)
+  enumerated primary 0002 then runtime 0100 with walking LEDs. Linux
+  identified the runtime 14.024 to 14.035 seconds after the primary.
+  Disconnect intervals measure USB events, not supply discharge. Direct
+  descriptor and appIDLE checks passed on the first nine starts. The
+  other four have enumeration and LED evidence only.
+
+| Full-chip readback | SHA256 |
+| --- | --- |
+| Original | `9f062b5495833aea3bf0f0c5d4c439f0e2eacb5a23171b21d955b6834cf5bd3a` |
+| After primary | `4bd2c88b3372cf87d7d54d247aeff2e0962080600bdd526f4253bd878469a597` |
+| After runtime | `593758ee709d17417ab9eeb33d7d4abd43d4de39fec9769c7893b3c9af6be4a7` |
+
+### Warm-reset limitation
+
+The first manual RST_N attempt enumerated the primary twice, 1.281 seconds
+apart, before runtime returned. There was no reset trace for that attempt.
+The cause is unknown. On the instrumented repeat, one primary and one
+runtime enumerated. Runtime descriptors, appIDLE and walking LEDs passed.
+At 31,250 samples/s, A9 stayed below 0.45 V for 584.768 ms, followed by
+about 14 ms of release chatter. The 0.9 V analysis level was crossed three
+times in each direction. These are analysis levels, not FPGA trip points.
+The repeat demonstrates functional recovery. A clean electrical release
+and the broader 20 cold / 20 warm screen remain unverified.
 
 ## Offline acceptance
 
@@ -43,7 +87,7 @@ runtime-capable primary, USB runtime secondary, SRAM-only maintenance and
 startup diagnostic. Do not relax timing or bypass a failed check. The native LED-only secondary has no PLL.
 The SERV regression workflow runs these profile builds without programming.
 
-## Hardware acceptance (pending)
+## Broader hardware screening targets
 
 After reliable autonomous startup is established, test the exact identified
 source revision, tool versions, build receipt and bitstream hashes.
@@ -73,4 +117,4 @@ session claiming (PR #29). Keep the POR investigation independent.
   screening targets, not population reliability or USB certification.
 
 No production bitstream replacement, flash programming, POR modification or
-hardware acceptance is authorized or implied by this source-only change.
+additional hardware testing is authorized by this record.

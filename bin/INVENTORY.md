@@ -12,9 +12,9 @@ Project version: v0.2.1
 
 Git source: current index (`git ls-files --cached`)
 
-Files inventoried: 41
+Files inventoried: 50
 
-Total bytes: 52519068
+Total bytes: 53306360
 
 ## Verification
 
@@ -27,7 +27,7 @@ should be identified before a public release.
 
 | Path | Bytes | SHA-256 | Component | Kind |
 |---|---:|---|---|---|
-| `README.md` | 16712 | `b4c972883a52ee89be73abcb787b354bb6dee74c42b087852ebcc6552df4b525` | REVIEW | Markdown documentation |
+| `README.md` | 16926 | `4d6f465fb88b5d28e3add05658365a342d30541ecec49ced96f3bd5358317cb4` | REVIEW | Markdown documentation |
 | `dfu-prefix.exe` | 178765 | `96f1d24e00d1772e2c2721e100d86da4f7489af82fef1481819705bd0636d42e` | REVIEW | Windows executable |
 | `dfu-suffix.exe` | 179276 | `22946fa4cea2fd1396d5716af43b40e89e0096245135ae8080a09309880e4f0c` | REVIEW | Windows executable |
 | `dfu-util-static.exe` | 799602 | `1f4687d0f11f0eede72d582fb5174537d5820de515862a8041ac9506b4a6fa1e` | REVIEW | Windows executable |
@@ -66,5 +66,14 @@ should be identified before a public release.
 | `openFPGALoader.exe` | 7781550 | `563ec775697d5cfb02bc8ab51ac5ed7db33e21487c0e231691c4fe62dd6a82c1` | openFPGALoader | Windows executable |
 | `openocd.exe` | 4490254 | `10567f01d37c66a0975537960d66e61f7b4e2a17eb2c9637e2c2cbc569f70c79` | OpenOCD | Windows executable |
 | `putty.exe` | 1647912 | `fc6f9dbdf4b9f8dd1f5f3a74cb6e55119d3fe2c9db52436e10ba07842e6c3d7c` | PuTTY | Windows executable |
+| `ulx5m-gs/91444761/README.md` | 2046 | `3e15d0878670dfaaa6a518b17ad3537ff29bd6799895b3f34ab10d36163be0aa` | REVIEW | Markdown documentation |
+| `ulx5m-gs/91444761/SHA256SUMS` | 222 | `0362e06231a963cc1cb114b28bc114eedb88dadd9c947985ee78be106837ed12` | REVIEW | File |
+| `ulx5m-gs/91444761/bootloader.inputs.sha256` | 10586 | `d7d9ceb53f36eff75aae60fd65a1f55badbec56629c6aa99ebe75bf3b21e5012` | REVIEW | File |
+| `ulx5m-gs/91444761/bootloader.receipt.json` | 119 | `febb4e4150542d66fa9adc6bd6a9e11e654db59dcaa4e4b580abb3af7baad7c5` | REVIEW | File |
+| `ulx5m-gs/91444761/cold-starts.csv` | 627 | `fd8ed70af6b4190e1faa7477f11e60b23d261b67ac8e27cf5d851386a4cf749d` | REVIEW | File |
+| `ulx5m-gs/91444761/runtime-secondary.inputs.sha256` | 11117 | `326f215531b783635bde698d996064dd2a6e2536b148a659609d57f14803ea2d` | REVIEW | File |
+| `ulx5m-gs/91444761/runtime-secondary.receipt.json` | 92 | `a69dbeebeeb6ed0b8ca28942313f7c4a70c64289fdb41634ef911d9cfe32beae` | REVIEW | File |
+| `ulx5m-gs/91444761/top_ulx5m_gs_bootloader-PACK-ONLY.bit` | 421539 | `a757e0378cd7975d165644e0cf19a297996faab348507fc7080ae87f093ce2c5` | REVIEW | FPGA bitstream |
+| `ulx5m-gs/91444761/top_ulx5m_gs_runtime_secondary-SOURCE-CANDIDATE.bit` | 340730 | `940224921daf7de0eabb9bf421d85641fce1659481208a60694de8d069bf92dc` | REVIEW | FPGA bitstream |
 | `usbview.exe` | 842072 | `0e3fc15abc73d204b9b72e4bc286b14992f7d8726075aa19126d48801423d818` | REVIEW | Windows executable |
 | `zadig-2.5.exe` | 5157432 | `78a1a26854fbc848284588a62c7fbec9c652f6a3218ba543783d369265df00d6` | Zadig/libwdi | Windows executable |
