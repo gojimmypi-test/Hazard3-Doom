@@ -5,6 +5,36 @@ with a SERV-based USB DFU runtime interface. The LED-only secondary and the
 standard primary remain the default targets. The runtime does not implement
 flash reads, erase, writes or arbitrary configuration addresses.
 
+## BRAM recovery candidate (2026-12-23)
+
+The packaged release below is unchanged. On one V005 with JP1 closed,
+each recovery image passed one guarded SRAM load, USB enumeration,
+descriptor and DFU checks, 20 USB bus resets and 10,000 read-only
+control transfers with zero mismatches. These tests used local changes
+over `2ee6a269ac45a5916150c06545e9b034bf3ef86b`. The final offline
+build reproduced both tested binaries byte for byte.
+
+| SRAM image | Observed state | SHA256 |
+| --- | --- | --- |
+| Maintenance | FWPM disarmed | `d44b2d2f0f7761d2ca7cd27725b9cb4ee96ce2acff1626f612e8a7fa2b0a936d` |
+| Secondary runtime | DFU appIDLE | `940224921daf7de0eabb9bf421d85641fce1659481208a60694de8d069bf92dc` |
+
+**Pending for these changes** are normal primary hardware qualification,
+FPGA warm resets, cold starts, SPI boot and automatic handoff. USB bus
+resets leave the FPGA configured and do not exercise the startup copy.
+The workaround addresses observed corruption in initialized writable
+BRAM. Readback compares RAM with the same ROM used for copying, so it
+cannot detect matching corruption in both. The physical cause is unresolved.
+
+To reproduce the candidate, use the [hosted workflow](../.github/workflows/ulx5m-serv-tests.yml)
+with OSS CAD Suite 2026-12-05, xPack 12.2.0-1 and seed 160. Use
+`NEXTPNR_EXTRA_ARGS=--tmg-ripup` for runtime and maintenance only,
+default placement for the runtime-capable primary and `HEAP_BETA=0.5`
+for the [startup diagnostic](ULX5M-STARTUP-DIAGNOSTIC.md).
+After maintenance qualification run `python3 tests/check_ulx5m_bram.py`
+from `bootloader-serv` to test capacity, ROM verification, reset gating,
+byte writes and recovery after injected faults.
+
 ## Qualified V005 release
 
 On 2026-12-15 the primary and SRAM maintenance images were reproduced
@@ -161,9 +191,20 @@ and RISC-V GCC toolchain:
 ```sh
 make -f Makefile.ulx5m-gs runtime-host-test
 make -f Makefile.ulx5m-gs runtime-secondary-test
-make -f Makefile.ulx5m-gs runtime-secondary-build SEED=160
+make -f Makefile.ulx5m-gs runtime-secondary-build SEED=160 NEXTPNR_EXTRA_ARGS=--tmg-ripup
 make -f Makefile.ulx5m-gs runtime-secondary-qualify SEED=160
 ```
+
+The GateMate primary and runtime share a 16 KiB read-only firmware ROM
+and 32 KiB writable RAM. The build rejects empty, partial-word and oversized
+firmware binaries. The controller copies the padded ROM, clears the upper
+half of RAM and checks all 8192 words before releasing SERV. A mismatch
+keeps firmware and USB in reset until the next system reset. The walking
+LED circuit has its own clock and does not prove that SERV started.
+
+Qualification uses gmunpack to compare the firmware and USB microcode
+in the packed configuration with the synthesized read-only memories.
+This does not test physical RAM or USB enumeration.
 
 The packaged runtime predates the primary update. Treat a new runtime
 build as a separate candidate until verified. The runtime
@@ -252,7 +293,7 @@ With OSS CAD Suite and RISC-V GCC on the WSL or Linux PATH:
 
 ```sh
 make -f Makefile.ulx5m-gs maintenance-host-test
-make -f Makefile.ulx5m-gs maintenance-build SEED=160
+make -f Makefile.ulx5m-gs maintenance-build SEED=160 NEXTPNR_EXTRA_ARGS=--tmg-ripup
 make -f Makefile.ulx5m-gs maintenance-qualify SEED=160
 ```
 
