@@ -35,7 +35,7 @@ def sample_netlist():
         'clocks.cfg_clock_i': {'type': 'CC_BUFG',
                                'connections': {'I': [2], 'O': [3]}},
         'clocks.pll_i': {'type': 'CC_PLL_ADV',
-                         'parameters': {bank: format(0x01cb01106400140508103082, '096b')
+                         'parameters': {bank: format(0x01cb01106400640408206082, '096b')
                                         for bank in ('PLL_CFG_A', 'PLL_CFG_B')},
                          'connections': {'CLK_REF': [2], 'CLK0': [4]}},
         'clocks.bufg_i': {'type': 'CC_BUFG',
@@ -221,13 +221,54 @@ class BootloaderOffline(unittest.TestCase):
         with self.assertRaises(ValueError):
             derive_image(packed[:-1])
 
+    def test_rom_convergence_status_is_distinct_from_failure(self):
+        import contextlib
+        import io
+        from ulx5m_bootloader import parser_main
+        from ulx5m_runtime import main as runtime_main
+        with tempfile.TemporaryDirectory() as td:
+            bit = Path(td) / 'packed.bit'
+            cmd = Path(td) / 'cmd.hex'
+            for main, address in ((parser_main, BOOTADDR), (runtime_main, 0)):
+                with self.subTest(address=address):
+                    packed = (packet(CMD_CHG_STATUS, bytes.fromhex('1F100821C300000000000000')) +
+                              packet(CMD_CFGRST, b'\x00') +
+                              packet(CMD_JUMP, address.to_bytes(4, 'little')))
+                    if address == 0:
+                        packed = bytes.fromhex('d901ed96104dd6') + bytes(256) + packed
+                    bit.write_bytes(packed)
+                    cmd.write_text('00\n', encoding='ascii')
+                    base = ['derive', '--bit', str(bit), '--hex', str(cmd)]
+                    out, err = io.StringIO(), io.StringIO()
+                    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                        self.assertEqual(main(base + ['--check-convergence']), 3)
+                        self.assertIn('[RETRY]', out.getvalue())
+                        self.assertNotIn('[FAIL]', err.getvalue())
+                        self.assertEqual(cmd.read_text(), '00\n')
+                        self.assertEqual(main(base + ['--check']), 1)
+                        self.assertIn('[FAIL]', err.getvalue())
+                        self.assertEqual(main(base + (['--write'] if address else [])), 0)
+                        self.assertEqual(main(base + ['--check-convergence']), 0)
+                        bit.write_bytes(b'invalid')
+                        self.assertEqual(main(base + ['--check-convergence']), 1)
+                        bit.write_bytes(packed)
+                        cmd.unlink()
+                        self.assertEqual(main(base + ['--check-convergence']), 1)
+
     def test_exact_usb_pll_guard(self):
-        for failure in ('legacy', 'wrong-a', 'wrong-b', 'missing', 'extra'):
+        for failure in ('legacy', 'old-a', 'old-b', 'old-both',
+                        'wrong-a', 'wrong-b', 'missing', 'extra'):
             data = sample_netlist()
             cells = data['modules']['top_ulx5m_gs_bootloader']['cells']
             pll = cells['clocks.pll_i']
             if failure == 'legacy':
                 pll['type'] = 'CC_PLL'
+            elif failure.startswith('old-'):
+                old = format(0x01cb01106400140508103082, '096b')
+                if failure in ('old-a', 'old-both'):
+                    pll['parameters']['PLL_CFG_A'] = old
+                if failure in ('old-b', 'old-both'):
+                    pll['parameters']['PLL_CFG_B'] = old
             elif failure == 'wrong-a':
                 pll['parameters']['PLL_CFG_A'] = '0' * 96
             elif failure == 'wrong-b':

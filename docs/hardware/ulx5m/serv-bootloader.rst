@@ -1,6 +1,9 @@
 ULX5M-GS SERV Bootloader: Setup, Operation, and Recovery
 ========================================================
 
+Before connecting instruments or loading an image, complete the
+:doc:`hardware-test-preflight`.
+
 Current packaged bootloader and runtime
 ---------------------------------------
 

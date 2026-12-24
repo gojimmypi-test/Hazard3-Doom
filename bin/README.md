@@ -24,6 +24,7 @@ A prebuilt ULX3S-12F monitor ELF is included in `bin/`. For firmware loading, pr
 | `fpga_ulx5m_gs_bringup.bit` | ULX5M-GS V005 GateMate SRAM-only hardware test for JTAG configuration, PLL lock, and LED heartbeat. No CPU, USB DFU, or flash programming. |
 | `fpga_ulx5m_gs_flash_data.bit` | ULX5M-GS flash-content read diagnostic used for flash read verification and backup/recovery work. This is a bitstream, not a flash backup. |
 | `fpga_ulx5m_gs_flash_jedec.bit` | ULX5M-GS V005 SRAM-only, 25 MHz read-only SPI JEDEC-ID diagnostic. Displays the three flash ID bytes on D0-D7; no USB, DFU, flash erase, or programming. |
+| `fpga_ulx5m_gs_por_probe-SRAM-ONLY.bit` | Original ULX5M-GS V005 input-only POR_EN diagnostic. **SRAM only. Never install in flash.** See [POR probe evidence](../diagnostics/ulx5m-por-probe/README.md). |
 | `fpga_ulx5m_gs_runtime.bit` | ULX5M-GS walking-LED runtime secondary, USB revision `0100`. Supports USB DFU_DETACH to return to the primary. Intended for flash address `0x201000`. |
 | `fujprog-v48-win64.exe` | Windows FPGA programming utility commonly used with ULX3S boards. Source: https://github.com/kost/fujprog |
 | `gdb/` | Bundled RISC-V GDB executable and its runtime files. GDB connects to OpenOCD and loads a board-specific monitor ELF from the corresponding `build/<board>/monitor/` directory. |
@@ -71,6 +72,10 @@ The native Linux `openFPGALoader` executable is not included in the current inve
 - USB driver setup, only when needed: `zadig-2.5.exe`.
 
 ## ULX5M-GS bootloader and runtime images
+
+The [production pair tested on December 24](ulx5m-gs/91444761/README.md)
+has its own hashes, build receipts and input manifests. The table below
+describes the earlier installer defaults. Keep these sets separate.
 
 The packaged primary and runtime secondary target ULX5M-GS V005. Both were built with seed 160 and OSS CAD Suite `2026-12-05`. Use SPI-active mode (SW1 OFF/OFF) for normal cold boot.
 

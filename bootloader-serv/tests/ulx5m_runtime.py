@@ -282,7 +282,10 @@ def main(argv=None):
     d = modes.add_parser('derive')
     d.add_argument('--bit', type=Path, required=True)
     d.add_argument('--hex', type=Path, required=True)
-    d.add_argument('--check', action='store_true')
+    check = d.add_mutually_exclusive_group()
+    check.add_argument('--check', action='store_true')
+    check.add_argument('--check-convergence', action='store_true',
+                       help='Return 3 only for a valid packed ROM mismatch during iterative build')
     q = modes.add_parser('qualify')
     for name in ('bit', 'hex', 'json', 'pnr-log', 'source-sha', 'stamp'):
         q.add_argument('--' + name, type=Path, required=True)
@@ -301,8 +304,11 @@ def main(argv=None):
             args.hex.write_text(rom_text(BOOTSTRAP), encoding='ascii')
         elif args.mode == 'derive':
             text = rom_text(derive_return(args.bit.read_bytes()))
-            if args.check:
+            if args.check or args.check_convergence:
                 if args.hex.read_text(encoding='ascii') != text:
+                    if args.check_convergence:
+                        print('[RETRY] packed runtime return ROM differs; rebuild with derived ROM')
+                        return 3
                     raise ValueError('packed runtime return ROM differs')
             else:
                 args.hex.write_text(text, encoding='ascii')
