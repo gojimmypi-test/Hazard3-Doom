@@ -22,6 +22,17 @@ state, the high-state behavior, or the cause of cold-start failures.
 Reconfiguring the GPIO bank may affect JTAG access; power cycling returns
 to normal configuration.
 
+## December 22, 2026 follow-up
+
+With JP1 reported closed on V005, the original diagnostic test showed
+OD1/OD2 on, D0 and D3 on, and all remaining D0-D7 LEDs off.
+D0/D1 indicate POR_EN high. D3 is not a defined output of the probe;
+its illumination is unexplained. This is a pin-level check only,
+not cold-start qualification.
+
+See the [JP1 and POR_EN probe walkthrough](../../docs/hardware/ulx5m/por-probe.rst)
+for the SRAM-only procedure and separate cold-start screening plan.
+
 ## Preserved original artifacts
 
 The original Dec 18, 2026 source and bitstream were recovered and
