@@ -27,6 +27,44 @@ board revision before applying them to another unit.
    without reviewing the V005 schematic and every peripheral attached to EA.
    A signal-level shifter alone cannot fix an out-of-range **VDD_EA supply**.
 
+Operating modes quick reference
+-------------------------------
+
+For the installed Hazard3-Doom bootloader on V005:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Operating mode
+     - SW1
+     - BTN2 at startup
+     - Expected result
+   * - JTAG development
+     - ON/ON
+     - Application dependent
+     - External programmer (e.g. Tigard); no automatic SPI boot.
+   * - Normal user mode
+     - OFF/OFF
+     - Released
+     - Secondary application; walking LEDs with the reference runtime.
+       USB revision 0100, GETSTATE 0 (appIDLE).
+   * - DFU bootloader mode
+     - OFF/OFF
+     - Held before power-on
+     - Primary remains active; USB revision 0002, GETSTATE 2 (dfuIDLE).
+
+Keep JP1 (POR_EN) closed for the current qualified startup procedure.
+Change SW1 only with power removed. For normal or DFU cold boot, disconnect
+external test wiring. For DFU, release BTN2 after D4 lights and D7 blinks.
+After release, D0/D1/D4/D5/D6 are on, D2/D3 off and D7 blinks.
+Both USB modes use VID:PID 1D50:614B; verify the revision and state, not
+just the LEDs. Return to normal mode by cold booting with BTN2 released.
+
+SW1 selects the hardware configuration source; BTN2 selects firmware
+behavior. JTAG can also load a temporary DFU primary into SRAM.
+See :doc:`serv-bootloader` for detailed startup and guarded programming
+procedures, including USB-only DFU entry from the reference runtime.
+
 GPIO stress-test research
 -------------------------
 

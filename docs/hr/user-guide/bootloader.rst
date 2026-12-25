@@ -17,6 +17,14 @@ Ova stranica opisuje USB DFU bootloader na razini pločice za ULX3S i ULX4M-LD.
 Normalan DFU rad namjerno je odvojen od rijetkog postupka zamjene i oporavka
 bootloadera.
 
+ULX5M-GS V005
+-------------
+
+Za nacine rada i trenutni SERV postupak pogledajte
+:doc:`../hardware/ulx5m/index` i :doc:`../hardware/ulx5m/serv-bootloader`.
+
+Ne primjenjujte ULX4M postupke oporavka na ULX5M.
+
 Nemojte miješati ove tri komponente
 -----------------------------------
 

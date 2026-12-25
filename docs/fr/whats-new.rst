@@ -14,6 +14,18 @@ résument les changements importants ; les retouches et traductions seules sont
 généralement omises. Les liens mènent aux pages actuelles de la version choisie,
 non à des instantanés historiques.
 
+.. _whats-new-2026-12-25:
+
+2026-12-25
+----------
+
+.. _whats-new-2026-12-25-01:
+
+Modes de fonctionnement ULX5M-GS
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+* **Mis a jour :** :doc:`hardware/ulx5m/index` - guide rapide, verification des LED et de l'etat USB, et statut actuel du bootloader.
+
 .. _whats-new-2026-12-22:
 
 2026-12-22

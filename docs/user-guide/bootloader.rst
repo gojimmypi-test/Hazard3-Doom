@@ -224,16 +224,15 @@ ULX5M-GS V005 bootloader port (in development)
    On October 28, an independent v72 diagnostic primary physically
    demonstrated **SPI-active secondary takeover** into the v41 walking-LED
    image at ``0x201000``. That primary has no DFU support; full SERV/BTN2
-   integration is still pending. See :doc:`../hardware/ulx5m/multiboot-v72`
+   integration was still pending at that checkpoint. See :doc:`../hardware/ulx5m/multiboot-v72`
    for the dated hardware evidence and recovery status.
 
 .. warning::
 
-   The ULX5M-GS **combined persistent DFU/normal bootloader is not yet
-   qualified**. The isolated v72 primary did cold-boot from SPI and run the
-   secondary application, but it has no DFU. The SERV BTN2/DFU branch and
-   registered normal-boot handoff have not yet been proven together in one
-   persistent 48 MHz image. Do not apply ULX4M flash layouts or DFU recovery
+   The integrated SERV primary has since demonstrated persistent BTN2 DFU
+   and autonomous secondary boot on the tested V005 board. This is not
+   general production qualification. See :doc:`../hardware/ulx5m/serv-bootloader`
+   for current evidence. Do not apply ULX4M flash layouts or DFU recovery
    commands to ULX5M.
 
 ULX5M-GS V005 SW1 and BTN2 startup selection
@@ -274,8 +273,8 @@ boot path. BTN2 cannot rescue an invalid primary image at flash zero.
 See :doc:`../hardware/ulx5m/index` for the V005 pin-level mapping, full SW1
 table, and recovery distinction. The October 26 v55 result is historical. On October 28, the isolated v72
 primary passed SPI-active cold boot and secondary takeover with BTN2 released.
-Persistent BTN2-selected DFU **in that same bootable primary** is not yet
-verified; v72 itself deliberately has no DFU.
+The v72 primary deliberately has no DFU. For the later integrated primary,
+see :doc:`../hardware/ulx5m/serv-bootloader`.
 
 The port targets the Intergalaktik ULX5M-GS V005 with a Cologne Chip GateMate
 CCGM1A1. It retains the ULX4M bootloader's PicoRV32/USB architecture but uses

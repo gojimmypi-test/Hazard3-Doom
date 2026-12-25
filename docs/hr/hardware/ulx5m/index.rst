@@ -28,6 +28,45 @@ provjerite reviziju stvarno sastavljene pločice.
    Pretvarač razina na signalima sam po sebi ne rješava napajanje **VDD_EA**
    koje prelazi dopuštenu granicu.
 
+Brzi pregled nacina rada
+------------------------
+
+Za instalirani Hazard3-Doom bootloader na V005:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Nacin rada
+     - SW1
+     - BTN2 pri pokretanju
+     - Ocekivani rezultat
+   * - JTAG razvoj
+     - ON/ON
+     - Ovisi o aplikaciji
+     - Vanjski programator (npr. Tigard), bez automatskog SPI pokretanja.
+   * - Normalni korisnicki nacin
+     - OFF/OFF
+     - Otpusten
+     - Sekundarna aplikacija; pomicanje LED uzorka s referentnim runtimeom.
+       USB revizija 0100, GETSTATE 0 (appIDLE).
+   * - DFU bootloader nacin
+     - OFF/OFF
+     - Drzati prije ukljucivanja napajanja
+     - Primarna slika ostaje aktivna; USB revizija 0002, GETSTATE 2 (dfuIDLE).
+
+Ostavite JP1 (POR_EN) zatvoren za trenutno provjereni postupak pokretanja.
+Mijenjajte SW1 samo bez napajanja. Za hladno normalno ili DFU pokretanje
+odspojite vanjske ispitne vodove. Za DFU otpustite BTN2 kada D4 zasvijetli
+i D7 treperi. Nakon toga D0/D1/D4/D5/D6 svijetle, D2/D3 ne svijetle, a D7
+treperi. Oba USB nacina koriste VID:PID 1D50:614B; provjerite reviziju i
+stanje, ne samo LED. Za povratak u normalni nacin hladno pokrenite plocicu
+s otpustenim BTN2.
+
+SW1 bira izvor hardverske konfiguracije; BTN2 bira ponasanje firmwarea.
+JTAG moze ucitati i privremenu primarnu DFU sliku u SRAM.
+Pogledajte :doc:`serv-bootloader` za detaljne postupke pokretanja i
+zasticenog programiranja, ukljucujuci ulazak u DFU samo putem USB-a.
+
 GPIO naponske domene i dokazi
 -----------------------------
 

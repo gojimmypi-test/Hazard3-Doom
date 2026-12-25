@@ -30,6 +30,45 @@ la révision de la carte assemblée avant de les appliquer à une autre unité.
    connectés à EA. Un convertisseur de niveaux sur les signaux ne suffit pas
    à corriger une **alimentation VDD_EA** hors spécification.
 
+Guide rapide des modes de fonctionnement
+----------------------------------------
+
+Pour le bootloader Hazard3-Doom installe sur V005 :
+
+.. list-table::
+   :header-rows: 1
+
+   * - Mode
+     - SW1
+     - BTN2 au demarrage
+     - Resultat attendu
+   * - Developpement JTAG
+     - ON/ON
+     - Selon l'application
+     - Programmateur externe (p. ex. Tigard), sans demarrage SPI automatique.
+   * - Mode utilisateur normal
+     - OFF/OFF
+     - Relache
+     - Application secondaire ; LED defilantes avec le runtime de reference.
+       Revision USB 0100, GETSTATE 0 (appIDLE).
+   * - Mode bootloader DFU
+     - OFF/OFF
+     - Maintenu avant la mise sous tension
+     - Le primaire reste actif ; revision USB 0002, GETSTATE 2 (dfuIDLE).
+
+Gardez JP1 (POR_EN) ferme pour la procedure de demarrage actuellement validee.
+Modifiez SW1 uniquement hors tension. Pour un demarrage normal ou DFU a froid,
+debranchez les cables de test externes. En DFU, relachez BTN2 lorsque D4
+s'allume et D7 clignote. Ensuite D0/D1/D4/D5/D6 sont allumees, D2/D3 eteintes
+et D7 clignote. Les deux modes USB utilisent VID:PID 1D50:614B ; verifiez
+la revision et l'etat, pas seulement les LED. Pour revenir au mode normal,
+redemarrez a froid sans appuyer sur BTN2.
+
+SW1 choisit la source de configuration materielle ; BTN2 choisit le
+comportement du firmware. JTAG permet aussi de charger un primaire DFU
+temporaire en SRAM. Voir :doc:`serv-bootloader` pour les procedures de
+demarrage et de programmation protegees, dont l'entree DFU par USB seul.
+
 Domaines de tension GPIO et éléments de preuve
 -----------------------------------------------
 

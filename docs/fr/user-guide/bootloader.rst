@@ -18,6 +18,14 @@ Cette page décrit le bootloader USB DFU de niveau carte utilisé par ULX3S et
 ULX4M-LD. L'utilisation DFU normale est volontairement séparée de la procédure
 rare de remplacement et de récupération du bootloader.
 
+ULX5M-GS V005
+-------------
+
+Pour les modes de fonctionnement et la procedure SERV actuelle, voir
+:doc:`../hardware/ulx5m/index` et :doc:`../hardware/ulx5m/serv-bootloader`.
+
+N'appliquez pas les procedures de recuperation ULX4M a ULX5M.
+
 Ne pas confondre ces trois composants
 -------------------------------------
 

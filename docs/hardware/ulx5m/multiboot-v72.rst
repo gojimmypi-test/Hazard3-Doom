@@ -4,9 +4,9 @@ ULX5M-GS v72: Verified Runtime Secondary Boot (October 28, 2026)
 .. important::
 
    This page documents a successful **isolated** hardware experiment on
-   ULX5M-GS V005. The v72 primary does not implement USB DFU. The production
-   SERV/BTN2 bootloader is **not yet complete**. Preserve the v63c restore
-   files, original full-flash backups and the exact v72 candidate.
+   ULX5M-GS V005. The v72 primary does not implement USB DFU. For the later
+   integrated SERV bootloader see :doc:`serv-bootloader`. Preserve the v63c
+   restore files, original full-flash backups and exact v72 candidate.
 
 Hardware acceptance evidence
 ----------------------------

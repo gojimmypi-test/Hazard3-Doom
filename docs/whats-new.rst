@@ -14,6 +14,18 @@ summarize significant changes rather than every commit; routine maintenance
 and translation-only edits are generally omitted. Links lead to current pages
 in the selected documentation version, not historical snapshots.
 
+.. _whats-new-2026-12-25:
+
+2026-12-25
+----------
+
+.. _whats-new-2026-12-25-01:
+
+ULX5M-GS operating modes
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+* **Updated:** :doc:`hardware/ulx5m/index` - startup quick reference, LED and USB state checks, and current bootloader status.
+
 .. _whats-new-2026-12-22:
 
 2026-12-22
