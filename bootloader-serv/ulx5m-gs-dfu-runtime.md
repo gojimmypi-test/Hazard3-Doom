@@ -19,7 +19,7 @@ build reproduced both tested binaries byte for byte.
 | Maintenance | FWPM disarmed | `d44b2d2f0f7761d2ca7cd27725b9cb4ee96ce2acff1626f612e8a7fa2b0a936d` |
 | Secondary runtime | DFU appIDLE | `940224921daf7de0eabb9bf421d85641fce1659481208a60694de8d069bf92dc` |
 
-The [installed production pair](../bin/ulx5m-gs/91444761/README.md) passed
+The [installed production pair](https://github.com/gojimmypi-test/Hazard3-Doom/blob/3c306c49f7a10452d6f329e184dbd6d33aa0008f/bin/ulx5m-gs/91444761/README.md) passed
 full-chip readback, BTN2 recovery and 13 unassisted SPI starts. A powered
 reset returned to runtime with contact chatter during release. See the
 [qualification evidence and limitations](ULX5M-PLL-QUALIFICATION.md#production-acceptance-2026-12-24).
