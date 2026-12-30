@@ -2,6 +2,8 @@
 """Pure-Python offline integrity and fail-closed qualification tests."""
 from pathlib import Path
 import json
+import zipfile
+import subprocess
 import unittest
 from unittest import mock
 import tempfile
@@ -10,11 +12,20 @@ import ulx5m_flash_install as installer
 from ulx5m_bootloader import (
     BOOTSTRAP, BOOTSTRAP_SHA, BOOTADDR, PINMAP,
     check_clock_topology, check_timing, derive_image, fingerprint,
-    rom_text, sha, validate_manifest,
+    rom_text, routed_clocks, sha, validate_manifest,
 )
-from cfgcmd_codec import packet, CMD_CHG_STATUS, CMD_CFGRST, CMD_JUMP
+from cfgcmd_codec import (CMD_CHG_STATUS, CMD_CFGRST, CMD_FRAM, CMD_JUMP,
+                          crc16, packet, parse_commands)
 
 ROOT = Path(__file__).resolve().parents[1]
+
+# Independent fixture requirements: changing the qualifier must not change its tests.
+CFG_MHZ = 25.0
+USB_MHZ = 48.0
+CFG_CLOCK = 'cfg25_i.clk25'
+USB_CLOCK = 'bram_i.clk'
+NATIVE_CLOCK = 'clk25'
+PRIMARY_ROUTED = ((CFG_CLOCK, 36.4, CFG_MHZ), (USB_CLOCK, 50.5, USB_MHZ))
 
 
 def sample_netlist():
@@ -23,7 +34,9 @@ def sample_netlist():
                              'connections': {'I': [1], 'Y': [2]}},
         'clocks.cfg_clock_i': {'type': 'CC_BUFG',
                                'connections': {'I': [2], 'O': [3]}},
-        'clocks.pll_i': {'type': 'CC_PLL',
+        'clocks.pll_i': {'type': 'CC_PLL_ADV',
+                         'parameters': {bank: format(0x01cb01106400640408206082, '096b')
+                                        for bank in ('PLL_CFG_A', 'PLL_CFG_B')},
                          'connections': {'CLK_REF': [2], 'CLK0': [4]}},
         'clocks.bufg_i': {'type': 'CC_BUFG',
                           'connections': {'I': [4], 'O': [5]}},
@@ -32,14 +45,33 @@ def sample_netlist():
     }}}}
 
 
-def sample_log(fail=False):
-    text = "Info: constraining clock net 'clk25' to 25.00 MHz\n"
-    for name, actual, requested in [('clk_cfg25', 36.4, 25), ('clk48', 50.5, 48)]:
-        text += ("Max frequency for clock '%s': %.2f MHz (%s at %.2f MHz)\n" %
-                 (name, actual, 'FAIL' if fail and requested == 48 else 'PASS', requested))
-    for signal, pad in PINMAP.items():
+def timing_report(clock, actual_mhz, required_mhz, status=None):
+    # An explicit status allows negative tests with inconsistent tool output.
+    if status is None:
+        status = 'PASS' if actual_mhz >= required_mhz else 'FAIL'
+    return ("Info: Max frequency for clock '%s': %.2f MHz (%s at %.2f MHz)\n" %
+            (clock, actual_mhz, status, required_mhz))
+
+
+def timing_log(routed, pins, *, placement=(), routing_completed=True,
+               normally_finished=True):
+    # Match nextpnr's report order: pin constraints, placement, then final routing.
+    text = "Info: constraining clock net '%s' to %.2f MHz\n" % (NATIVE_CLOCK, CFG_MHZ)
+    for signal, pad in pins.items():
         text += "Constraining '%s' to pad '%s'\n" % (signal, pad)
+    text += ''.join(timing_report(*clock) for clock in placement)
+    if routing_completed:
+        text += "Info: Router2 time 1.00s\n"
+    text += ''.join(timing_report(*clock) for clock in routed)
+    if normally_finished:
+        text += "Info: Program finished normally.\n"
     return text
+
+
+def sample_log(fail=False, *, routed=None, pins=PINMAP, **kwargs):
+    if routed is None:
+        routed = PRIMARY_ROUTED if not fail else (PRIMARY_ROUTED[0], (USB_CLOCK, 40.0, USB_MHZ))
+    return timing_log(routed, pins, **kwargs)
 
 
 class BootloaderOffline(unittest.TestCase):
@@ -52,7 +84,14 @@ class BootloaderOffline(unittest.TestCase):
         self.assertNotIn('openFPGALoader', mk)
         self.assertNotIn('dfu-util', mk)
         self.assertNotIn('ULX5M_V79', top)
-        self.assertNotIn('`ifdef', top)
+        # Only the isolated maintenance and opt-in startup diagnostic variants.
+        self.assertEqual(top.count('`ifdef'), 5)
+        self.assertEqual(top.count('`ifdef ULX5M_PRIMARY_MAINTENANCE'), 2)
+        self.assertEqual(top.count('`ifdef ULX5M_STARTUP_DIAG'), 3)
+        self.assertEqual(top.count('`elsif'), 1)
+        self.assertEqual(top.count('`elsif ULX5M_STARTUP_DIAG'), 1)
+        self.assertIn('PRIMARY_MAINTENANCE=0', mk)
+        self.assertIn('MAINT_RUN := $(OUT)/maintenance', mk)
         self.assertIn('module top_ulx5m_gs_bootloader (', top)
         self.assertIn('build-ulx5m-gs/bootloader/ulx5m_bootloader.hex', top)
         self.assertIn('.clk25(clk_cfg25)', top)
@@ -78,6 +117,92 @@ class BootloaderOffline(unittest.TestCase):
         self.assertIn('sha256sum $(CMD) $(JSON)', mk)
         self.assertIn('sha256sum $(FW) $(MC) $(CCF) $(SDC)', mk)
 
+    def test_primary_runtime_profile_single_elaboration(self):
+        mk = (ROOT / 'Makefile.ulx5m-gs').read_text(encoding='ascii')
+        top = (ROOT / 'rtl/top_ulx5m_gs_bootloader.v').read_text(encoding='ascii')
+        # Both entrypoints must set the profile before the sole synthesis pass.
+        self.assertEqual(mk.count('read_verilog -defer $(PRIMARY_DEFINE) '
+                                  '-Icores/usb/rtl $(SRC); synth_gatemate'), 2)
+        self.assertNotIn('hierarchy -top $(TOP) -chparam', mk)
+        self.assertIn('`ifndef ULX5M_RUNTIME_WINDOW\n'
+                      '`define ULX5M_RUNTIME_WINDOW 0', top)
+        self.assertIn('parameter integer RUNTIME_WINDOW = `ULX5M_RUNTIME_WINDOW;', top)
+        self.assertIn('generate if (RUNTIME_WINDOW)', top)
+        # Inspect the real Makefile expansion without requiring FPGA tools.
+        extra = '.PHONY: profile-check\nprofile-check:\n\t@echo $(PRIMARY_DEFINE) $(FW_PROFILE)\n'
+        for window, profile in ((0, 'FWTF'), (1, 'FWTF-RUNTIME')):
+            with self.subTest(window=window):
+                actual = subprocess.check_output(
+                    ['make', '--no-print-directory', '-f', 'Makefile.ulx5m-gs',
+                     '-f', '-', 'profile-check', 'DFU_FULL_IMAGE=1',
+                     'RUNTIME_WINDOW=%d' % window], cwd=ROOT, input=extra, text=True)
+                self.assertEqual(actual.strip(),
+                                 '-DULX5M_RUNTIME_WINDOW=%d %s' % (window, profile))
+
+    @staticmethod
+    def fram_with_jump_crc():
+        # A 0x1400-byte FRAM with the same DA A3 CRC as the production frame.
+        # The first two payload bytes select that CRC without embedding an image.
+        frame = bytes.fromhex('d2 14 00 8a 0e 2f 2e') + bytes(5118)
+        return frame + bytes.fromhex('da a3')
+
+    def test_fram_length_and_jump_crc(self):
+        frame = self.fram_with_jump_crc()
+        self.assertEqual(crc16(frame[:-2]) ^ 0xffff, 0xa3da)
+        status = packet(CMD_CHG_STATUS, bytes(12))
+        # Leave enough padding for the old parser to consume a spurious JUMP.
+        records = parse_commands(frame + bytes(256) + status)
+        self.assertEqual(records, [(0, CMD_FRAM, frame[5:-2]),
+                                   (len(frame) + 256, CMD_CHG_STATUS, bytes(12))])
+        for truncated in (frame[:6], frame[:-3], frame[:-1]):
+            with self.assertRaisesRegex(ValueError, 'Truncated command'):
+                parse_commands(truncated)
+
+    def test_maintenance_qualifier_disallows_reconfiguration(self):
+        from types import SimpleNamespace
+        from ulx5m_bootloader import qualify_maintenance
+        base = FullImageHostOffline.valid_secondary()
+        image = base[:7] + self.fram_with_jump_crc() + base[7:]
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td)
+            bit, manifest, stamp, netlist, log = (p / name for name in (
+                'maintenance.bit', 'source.sha256', 'stamp.json', 'netlist.json', 'pnr.log'))
+
+            def save_image(payload):
+                bit.write_bytes(payload)
+                stamp.write_text(json.dumps({'sha256': sha(payload), 'seed': 160,
+                                             'profile': 'FWPM'}), encoding='ascii')
+
+            save_image(image)
+            inputs = ['rtl/top_ulx5m_gs_bootloader.v']
+            manifest.write_text(fingerprint(inputs), encoding='ascii')
+            data = sample_netlist()
+            cells = data['modules']['top_ulx5m_gs_bootloader']['cells']
+            cfg = cells.pop('cfg25_i.cfg_i')
+            for i in range(4):
+                cells['ram%d' % i] = {'type': 'CC_BRAM_20K'}
+            netlist.write_text(json.dumps(data), encoding='ascii')
+            log.write_text(timing_log(((USB_CLOCK, 50.5, USB_MHZ),), PINMAP), encoding='ascii')
+            args = SimpleNamespace(bit=bit, source_sha=manifest, stamp=stamp,
+                                   json=netlist, pnr_log=log, seed=160, inputs=inputs)
+            qualify_maintenance(args)
+            # An actual JUMP before the final status must still fail, even
+            # with a matching receipt and a valid preceding FRAM.
+            bad = image[:-18] + packet(CMD_JUMP, bytes(4)) + image[-18:]
+            save_image(bad)
+            with self.assertRaisesRegex(ValueError, 'packed JUMP'):
+                qualify_maintenance(args)
+            save_image(image)
+            cells['cfg25_i.cfg_i'] = cfg
+            netlist.write_text(json.dumps(data), encoding='ascii')
+            with self.assertRaisesRegex(ValueError, 'CC_CFG_CTRL'):
+                qualify_maintenance(args)
+            del cells['cfg25_i.cfg_i']
+            netlist.write_text(json.dumps(data), encoding='ascii')
+            log.write_text(timing_log(((USB_CLOCK, 45.0, USB_MHZ),), PINMAP), encoding='ascii')
+            with self.assertRaisesRegex(ValueError, 'timing failed'):
+                qualify_maintenance(args)
+
     def test_bootstrap_rom_seed(self):
         self.assertEqual(len(BOOTSTRAP), 27)
         self.assertEqual(sha(BOOTSTRAP), BOOTSTRAP_SHA)
@@ -96,6 +221,66 @@ class BootloaderOffline(unittest.TestCase):
         with self.assertRaises(ValueError):
             derive_image(packed[:-1])
 
+    def test_rom_convergence_status_is_distinct_from_failure(self):
+        import contextlib
+        import io
+        from ulx5m_bootloader import parser_main
+        from ulx5m_runtime import main as runtime_main
+        with tempfile.TemporaryDirectory() as td:
+            bit = Path(td) / 'packed.bit'
+            cmd = Path(td) / 'cmd.hex'
+            for main, address in ((parser_main, BOOTADDR), (runtime_main, 0)):
+                with self.subTest(address=address):
+                    packed = (packet(CMD_CHG_STATUS, bytes.fromhex('1F100821C300000000000000')) +
+                              packet(CMD_CFGRST, b'\x00') +
+                              packet(CMD_JUMP, address.to_bytes(4, 'little')))
+                    if address == 0:
+                        packed = bytes.fromhex('d901ed96104dd6') + bytes(256) + packed
+                    bit.write_bytes(packed)
+                    cmd.write_text('00\n', encoding='ascii')
+                    base = ['derive', '--bit', str(bit), '--hex', str(cmd)]
+                    out, err = io.StringIO(), io.StringIO()
+                    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                        self.assertEqual(main(base + ['--check-convergence']), 3)
+                        self.assertIn('[RETRY]', out.getvalue())
+                        self.assertNotIn('[FAIL]', err.getvalue())
+                        self.assertEqual(cmd.read_text(), '00\n')
+                        self.assertEqual(main(base + ['--check']), 1)
+                        self.assertIn('[FAIL]', err.getvalue())
+                        self.assertEqual(main(base + (['--write'] if address else [])), 0)
+                        self.assertEqual(main(base + ['--check-convergence']), 0)
+                        bit.write_bytes(b'invalid')
+                        self.assertEqual(main(base + ['--check-convergence']), 1)
+                        bit.write_bytes(packed)
+                        cmd.unlink()
+                        self.assertEqual(main(base + ['--check-convergence']), 1)
+
+    def test_exact_usb_pll_guard(self):
+        for failure in ('legacy', 'old-a', 'old-b', 'old-both',
+                        'wrong-a', 'wrong-b', 'missing', 'extra'):
+            data = sample_netlist()
+            cells = data['modules']['top_ulx5m_gs_bootloader']['cells']
+            pll = cells['clocks.pll_i']
+            if failure == 'legacy':
+                pll['type'] = 'CC_PLL'
+            elif failure.startswith('old-'):
+                old = format(0x01cb01106400140508103082, '096b')
+                if failure in ('old-a', 'old-both'):
+                    pll['parameters']['PLL_CFG_A'] = old
+                if failure in ('old-b', 'old-both'):
+                    pll['parameters']['PLL_CFG_B'] = old
+            elif failure == 'wrong-a':
+                pll['parameters']['PLL_CFG_A'] = '0' * 96
+            elif failure == 'wrong-b':
+                pll['parameters']['PLL_CFG_B'] = '1' * 96
+            elif failure == 'missing':
+                del pll['parameters']['PLL_CFG_B']
+            else:
+                cells['second_pll'] = dict(pll)
+            with self.subTest(failure=failure):
+                with self.assertRaisesRegex(ValueError, 'exact USB PLL'):
+                    check_clock_topology(data)
+
     def test_global_clock_topology(self):
         good = sample_netlist()
         self.assertTrue(check_clock_topology(good))
@@ -113,9 +298,41 @@ class BootloaderOffline(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'timing failed'):
             check_timing(sample_log(fail=True))
         with self.assertRaisesRegex(ValueError, 'flash pad'):
-            check_timing(sample_log().replace('IO_WA_B7', 'IO_WA_B9'))
+            check_timing(sample_log(pins={signal: ('IO_WA_B9' if pad == 'IO_WA_B7' else pad)
+                                          for signal, pad in PINMAP.items()}))
         with self.assertRaisesRegex(ValueError, '25 MHz'):
-            check_timing(sample_log().replace('at 25.00 MHz)', 'at 24.00 MHz)'))
+            check_timing(sample_log(routed=((CFG_CLOCK, 36.4, CFG_MHZ - 1), PRIMARY_ROUTED[1])))
+
+    def test_timing_uses_only_completed_router2_report(self):
+        # Reproduce the December toolchain's placement FAIL and routed PASS.
+        placement = ((CFG_CLOCK, 58.36, CFG_MHZ), (USB_CLOCK, 25.90, USB_MHZ))
+        self.assertEqual(check_timing(sample_log(placement=placement)),
+                         [(36.4, 'PASS', CFG_MHZ), (50.5, 'PASS', USB_MHZ)])
+        # A passing placement estimate must not hide a later routed failure.
+        with self.assertRaisesRegex(ValueError, 'timing failed'):
+            check_timing(sample_log(fail=True, placement=PRIMARY_ROUTED))
+        with self.assertRaisesRegex(ValueError, 'routing completion marker'):
+            check_timing(sample_log(placement=placement, routing_completed=False))
+        with self.assertRaisesRegex(ValueError, 'normal routing completion'):
+            check_timing(sample_log(placement=placement, normally_finished=False))
+        with self.assertRaisesRegex(ValueError, 'missing two'):
+            check_timing(sample_log(routed=PRIMARY_ROUTED[:1], placement=placement))
+        with self.assertRaisesRegex(ValueError, 'duplicate routed clock'):
+            check_timing(sample_log(routed=PRIMARY_ROUTED + PRIMARY_ROUTED[1:], placement=placement))
+
+    def test_literal_nextpnr_timing_format(self):
+        # Keep an independent excerpt from the December log, including its aligned clock names.
+        report = ("Info: Router2 time 34.37s\n"
+                  "Info: Max frequency for clock 'cfg25_i.clk25': 79.16 MHz (PASS at 25.00 MHz)\n"
+                  "Info: Max frequency for clock    'bram_i.clk': 58.46 MHz (PASS at 48.00 MHz)\n"
+                  "Info: Program finished normally.\n")
+        self.assertEqual(routed_clocks(report), [(79.16, 'PASS', CFG_MHZ), (58.46, 'PASS', USB_MHZ)])
+        # Reject either an explicit FAIL or a reported PASS below the required frequency.
+        for actual, status in ((58.46, 'FAIL'), (40.0, 'PASS')):
+            with self.subTest(actual=actual, status=status):
+                inconsistent = sample_log(routed=(PRIMARY_ROUTED[0], (USB_CLOCK, actual, USB_MHZ, status)))
+                with self.assertRaisesRegex(ValueError, 'timing failed'):
+                    check_timing(inconsistent)
 
     def test_manifest_rejects_modified_source(self):
         names = ['Makefile.ulx5m-gs', 'rtl/sysmgr_gatemate.v']
@@ -154,6 +371,139 @@ class BootloaderOffline(unittest.TestCase):
             self.assertEqual(installer.main(['restore', '--session', '/tmp/untrusted',
                                              '--confirm', 'INVALID']), 1)
             write.assert_not_called()
+
+    def test_packaged_images_require_pinned_identity_and_unique_inventory(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            directory = root / 'bin'
+            directory.mkdir()
+            primary, secondary = (installer.packaged_image(role) for role in ('primary', 'secondary'))
+            self.assertEqual((len(primary), sha(primary)), (421539,
+                'a757e0378cd7975d165644e0cf19a297996faab348507fc7080ae87f093ce2c5'))
+            self.assertEqual((len(secondary), sha(secondary)), (340730,
+                '940224921daf7de0eabb9bf421d85641fce1659481208a60694de8d069bf92dc'))
+            for role, data in (('primary', primary), ('secondary', secondary)):
+                name, _, expected = installer.PACKAGED[role]
+                (directory / name).write_bytes(data)
+            manifest = directory / 'INVENTORY.sha256'
+            lines = ['%s  %s\n' % (entry[2], entry[0]) for entry in installer.PACKAGED.values()]
+            manifest.write_text(''.join(lines), encoding='ascii')
+            with mock.patch.object(installer, 'ROOT', root / 'bootloader-serv'), \
+                 mock.patch.object(installer.subprocess, 'run') as run:
+                self.assertEqual(installer.packaged_image('primary'), primary)
+                self.assertEqual(installer.packaged_image('secondary'), secondary)
+                for bad in ('', lines[0] * 2, 'not-a-hash  ' + installer.PACKAGED['primary'][0] + '\n'):
+                    manifest.write_text(bad, encoding='ascii')
+                    with self.assertRaisesRegex(ValueError, 'inventory'):
+                        installer.packaged_image('primary')
+                manifest.write_text(''.join(lines), encoding='ascii')
+                path = directory / installer.PACKAGED['primary'][0]
+                path.unlink()
+                with self.assertRaises(OSError):
+                    installer.packaged_image('primary')
+                # Wrong role, or a replacement plus regenerated inventory, cannot pass.
+                path.write_bytes(bytes([primary[0] ^ 1]) + primary[1:])
+                with self.assertRaisesRegex(ValueError, 'trusted release'):
+                    installer.packaged_image('primary')
+                path.write_bytes(secondary)
+                with self.assertRaisesRegex(ValueError, 'trusted release'):
+                    installer.packaged_image('primary')
+                manifest.write_text('%s  %s\n' % (sha(secondary), path.name), encoding='ascii')
+                with self.assertRaisesRegex(ValueError, 'inventory'):
+                    installer.packaged_image('primary')
+                run.assert_not_called()
+
+    def test_primary_authorized_hash_checked_before_hardware(self):
+        with mock.patch.object(installer, 'packaged_image', return_value=b'candidate'), \
+             mock.patch.object(installer, 'detect') as detect:
+            with self.assertRaisesRegex(ValueError, 'authorized SRAM-tested'):
+                installer.install(runtime_primary=True, packaged=True, expected_sha256='0' * 64,
+                                  auto_rollback=False)
+            detect.assert_not_called()
+
+    def test_primary_missing_backup_prevents_write(self):
+        with tempfile.TemporaryDirectory() as td:
+            original = bytes.fromhex('d901ed96') + b'R' * (installer.FLASH_SIZE - 4)
+            image = b'N' * 10000
+            with mock.patch.object(installer, 'BUILD', Path(td)), \
+                 mock.patch.object(installer, 'candidate', return_value=(image, 160)), \
+                 mock.patch.object(installer, 'detect'), \
+                 mock.patch.object(installer, 'backup', return_value=original), \
+                 mock.patch.object(installer, 'program') as program:
+                with self.assertRaises(OSError):
+                    installer.install(expected_sha256=sha(image), auto_rollback=False)
+                program.assert_not_called()
+
+    def test_canonical_primary_failure_retains_backup_without_automatic_write(self):
+        with tempfile.TemporaryDirectory() as td:
+            original = bytes.fromhex('d901ed96') + b'R' * (installer.FLASH_SIZE - 4)
+            image = b'N' * 10000
+            def dump(path):
+                path.write_bytes(original)
+                return original
+            with mock.patch.object(installer, 'BUILD', Path(td)), \
+                 mock.patch.object(installer, 'candidate', return_value=(image, 160)), \
+                 mock.patch.object(installer, 'detect'), \
+                 mock.patch.object(installer, 'dump', side_effect=dump), \
+                 mock.patch.object(installer, 'program') as program:
+                with self.assertRaisesRegex(ValueError, 'no automatic rollback'):
+                    installer.install(expected_sha256=sha(image), auto_rollback=False)
+                program.assert_called_once()
+                session = next(Path(td).glob('flash-install-*'))
+                self.assertEqual(json.loads((session / 'manifest.json').read_text())['state'], 'RECOVERY_REQUIRED')
+                self.assertEqual((session / 'flash-before-a.bin').read_bytes(), original)
+                self.assertEqual((session / 'flash-before-b.bin').read_bytes(), original)
+
+    def test_diagnostic_install_pinned_artifact_and_full_reference(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            artifact = root / 'diagnostic.zip'
+            reference = root / 'original.bin'
+            image = bytes.fromhex('d901ed96') + b'D' * 9996
+            original = bytes.fromhex('d901ed96') + b'R' * (installer.FLASH_SIZE - 4)
+            reference.write_bytes(original)
+            wanted = installer.expected_flash(original, image)
+            with zipfile.ZipFile(artifact, 'w') as archive:
+                archive.writestr('top_ulx5m_gs_bootloader-STARTUP-DIAGNOSTIC.bit', image)
+                archive.writestr('build.ok', json.dumps({
+                    'seed': 160, 'profile': 'FWTF-RUNTIME-STARTUP-DIAG',
+                    'sha256': sha(image),
+                }))
+            def dump(path, reference=None):
+                value = wanted if path.name == 'flash-after.bin' else original
+                if reference is not None:
+                    self.assertEqual(value, reference)
+                path.write_bytes(value)
+                return value
+            with mock.patch.multiple(
+                    installer, DIAG_ARCHIVE_SHA256=sha(artifact.read_bytes()),
+                    DIAG_IMAGE_SHA256=sha(image), DIAG_IMAGE_BYTES=len(image),
+                    DIAG_ORIGINAL_SHA256=sha(original), BUILD=root), \
+                    mock.patch.object(installer, 'detect') as detect, \
+                    mock.patch.object(installer, 'dump', side_effect=dump), \
+                    mock.patch.object(installer, 'program') as program:
+                self.assertEqual(installer.diagnostic_candidate(artifact), (image, 160))
+                args = ['diagnostic-install', '--artifact', str(artifact),
+                        '--native-reference', str(reference), '--confirm']
+                self.assertEqual(installer.main(args + ['INVALID']), 1)
+                detect.assert_not_called()
+                program.assert_not_called()
+                reference.write_bytes(b'wrong')
+                self.assertEqual(installer.main(args + [installer.CONFIRM_DIAGNOSTIC]), 1)
+                detect.assert_not_called()
+                program.assert_not_called()
+                reference.write_bytes(original)
+                self.assertEqual(installer.main(args + [installer.CONFIRM_DIAGNOSTIC]), 0)
+                program.assert_called_once()
+                payload = program.call_args.args[0]
+                self.assertEqual(payload.read_bytes(), wanted[:installer.PRIMARY_SIZE])
+                session = payload.parent
+                self.assertEqual((session / 'flash-before-a.bin').read_bytes(), original)
+                self.assertEqual((session / 'flash-before-b.bin').read_bytes(), original)
+                self.assertEqual((session / 'flash-after.bin').read_bytes(), wanted)
+                artifact.write_bytes(b'wrong')
+                with self.assertRaisesRegex(ValueError, 'archive differs'):
+                    installer.diagnostic_candidate(artifact)
 
     def test_guarded_installer_preflight_and_stale_stamp(self):
         with tempfile.TemporaryDirectory() as td:
@@ -226,7 +576,7 @@ class BootloaderOffline(unittest.TestCase):
             with self.subTest(bad_chunk=bad_chunk), tempfile.TemporaryDirectory() as td:
                 path = Path(td) / 'backup.bin'
                 reads = []
-                def fake_jtag(*options, capture=False):
+                def fake_jtag(*options, capture=False, log=None):
                     self.assertTrue(capture)
                     reads.append(options)
                     path.with_name(path.name + '.chunk').write_bytes(b'12345678')
@@ -243,6 +593,66 @@ class BootloaderOffline(unittest.TestCase):
                 self.assertIn('possible one-bit receive shift', str(caught.exception))
                 self.assertEqual(len(reads), bad_chunk + 1)
                 self.assertFalse(path.exists())
+                self.assertFalse(path.with_name(path.name + '.partial').exists())
+
+    def test_jtag_rejects_zero_exit_errors_and_incomplete_transfer(self):
+        good = 'Read Flash JEDEC ID: 0x1f4216\nRead flash : 100.00%\nDone\n'
+        for output in (good + 'Error: flash read failed\n',
+                       good.replace('100.00%', '50.00%'),
+                       good.replace('Done\n', '')):
+            with self.subTest(output=output), tempfile.TemporaryDirectory() as td:
+                log = Path(td) / 'jtag.log'
+                result = subprocess.CompletedProcess(['fake'], 0, stdout=output)
+                with mock.patch.object(installer, 'PROGRAMMER', Path(__file__)), \
+                     mock.patch.object(installer.subprocess, 'run', return_value=result):
+                    with self.assertRaises(ValueError):
+                        installer.jtag('--dump-flash', capture=True, log=log)
+                self.assertIn(output, log.read_text())
+                self.assertIn('[EXIT] 0', log.read_text())
+        with tempfile.TemporaryDirectory() as td:
+            log = Path(td) / 'jtag.log'
+            result = subprocess.CompletedProcess(['fake'], 0, stdout=good)
+            with mock.patch.object(installer, 'PROGRAMMER', Path(__file__)), \
+                 mock.patch.object(installer.subprocess, 'run', return_value=result):
+                self.assertEqual(installer.jtag('--dump-flash', capture=True, log=log), good)
+            self.assertIn(good, log.read_text())
+
+    def test_jtag_rejects_conflicting_identity(self):
+        good = 'Read Flash JEDEC ID: 0x1f4216\n'
+        for extra in ('Read Flash JEDEC ID: 0x0fa10b\n',
+                      'JEDEC ID: 0f\nMemory type: a1\nMemory capacity: 0b\n',
+                      'Memory type: unknown\n'):
+            with self.subTest(extra=extra), self.assertRaises(ValueError):
+                installer.require_flash_id(good + extra, 0)
+
+    def test_jtag_dump_rejects_stale_missing_or_wrong_chunk_immediately(self):
+        for mode in ('stale', 'missing', 'short', 'wrong', 'success'):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as td:
+                path = Path(td) / 'backup.bin'
+                chunk = path.with_name(path.name + '.chunk')
+                path.write_bytes(b'old backup')
+                chunk.write_bytes(b'12345678')
+                reads = []
+                def fake_jtag(*options, capture=False, log=None):
+                    self.assertFalse(chunk.exists())
+                    reads.append(options)
+                    if mode not in ('stale', 'missing'):
+                        chunk.write_bytes(b'bad' if mode == 'short' else
+                                          b'87654321' if mode == 'wrong' else b'12345678')
+                    return 'Read Flash JEDEC ID: 0x1f4216\n'
+                with mock.patch.object(installer, 'FLASH_SIZE', 16), \
+                     mock.patch.object(installer, 'FLASH_READ_CHUNK', 8), \
+                     mock.patch.object(installer, 'jtag', side_effect=fake_jtag), \
+                     mock.patch.object(installer, 'toolpath', return_value='fake'):
+                    if mode == 'success':
+                        self.assertEqual(installer.dump(path, reference=b'12345678' * 2), b'12345678' * 2)
+                        self.assertEqual(len(reads), 2)
+                    else:
+                        with self.assertRaises(ValueError):
+                            installer.dump(path, reference=b'12345678' * 2)
+                        self.assertEqual(len(reads), 1)
+                        self.assertFalse(path.exists())
+                self.assertFalse(chunk.exists())
                 self.assertFalse(path.with_name(path.name + '.partial').exists())
 
     def test_guarded_installer_rejects_identical_shifted_backups(self):
@@ -322,6 +732,74 @@ class BootloaderOffline(unittest.TestCase):
                         self.assertEqual(flash[installer.PRIMARY_SIZE - 1], 0xff)
                         self.assertEqual((session / 'flash-before-a.bin').read_bytes(), original)
                         self.assertEqual((session / 'flash-before-b.bin').read_bytes(), original)
+
+    def test_factory_install_blank_or_existing_with_missing_secondary(self):
+        blank = b'\xff' * installer.FLASH_SIZE
+        valid = bytes.fromhex('d901ed96') + blank[4:]
+        existing = valid[:installer.PRIMARY_SIZE] + b'R' * (installer.FLASH_SIZE - installer.PRIMARY_SIZE)
+        for original in (blank, valid, existing):
+            for inspect_only, failure in ((True, False), (False, False), (False, True)):
+                with self.subTest(kind=installer.factory_flash_kind(original), inspect=inspect_only, failure=failure), tempfile.TemporaryDirectory() as td:
+                    root = Path(td)
+                    reference = root / 'native.bin'
+                    reference.write_bytes(original)
+                    image = b'N' * 10000
+                    flash = bytearray(original)
+                    def dump(path, reference=None):
+                        path.write_bytes(flash)
+                        return bytes(flash)
+                    def program(path):
+                        flash[:installer.PRIMARY_SIZE] = path.read_bytes()
+                        if failure:
+                            flash[200] ^= 1
+                    with mock.patch.object(installer, 'BUILD', root), \
+                         mock.patch.object(installer, 'packaged_image', return_value=image), \
+                         mock.patch.object(installer, 'detect'), \
+                         mock.patch.object(installer, 'dump', side_effect=dump), \
+                         mock.patch.object(installer, 'program', side_effect=program) as write:
+                        options = dict(runtime_primary=True, packaged=True, expected_sha256=sha(image),
+                                       auto_rollback=False, native_reference=reference,
+                                       native_sha256=sha(original), inspect_only=inspect_only)
+                        if failure:
+                            with self.assertRaisesRegex(ValueError, 'no automatic rollback'):
+                                installer.install(**options)
+                        else:
+                            installer.install(**options)
+                        self.assertEqual(write.call_count, 0 if inspect_only else 1)
+                    session = next(root.glob('flash-install-*'))
+                    retained, record = installer.load_backups(session)
+                    self.assertEqual(retained, original)
+                    self.assertEqual(record['initial_flash'], installer.factory_flash_kind(original))
+                    self.assertEqual(record['state'], 'BACKED_UP_NOT_WRITTEN' if inspect_only else
+                                     'RECOVERY_REQUIRED' if failure else 'INSTALLED_FULL_CHIP_VERIFIED')
+                    self.assertEqual(flash[installer.PRIMARY_SIZE:], original[installer.PRIMARY_SIZE:])
+                    (session / 'flash-before-native.bin').write_bytes(b'corrupt')
+                    with self.assertRaisesRegex(ValueError, 'independent native SPI'):
+                        installer.load_backups(session)
+
+    def test_factory_rejects_false_blank_and_unrecognized_flash(self):
+        blank = b'\xff' * installer.FLASH_SIZE
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            reference = root / 'native.bin'
+            reference.write_bytes(blank)
+            image = b'N' * 10000
+            # Two identical all-FF JTAG reads alone are insufficient.
+            wrong = bytes.fromhex('d901ed96') + blank[4:]
+            with mock.patch.object(installer, 'BUILD', root), \
+                 mock.patch.object(installer, 'packaged_image', return_value=image), \
+                 mock.patch.object(installer, 'detect'), \
+                 mock.patch.object(installer, 'dump', return_value=wrong), \
+                 mock.patch.object(installer, 'program') as write:
+                with self.assertRaisesRegex(ValueError, 'differ from independent native SPI'):
+                    installer.install(runtime_primary=True, packaged=True, expected_sha256=sha(image),
+                                      auto_rollback=False, native_reference=reference, native_sha256=sha(blank))
+                with self.assertRaisesRegex(ValueError, 'SHA256 mismatch'):
+                    installer.install(runtime_primary=True, packaged=True, expected_sha256=sha(image),
+                                      auto_rollback=False, native_reference=reference, native_sha256='0' * 64)
+                write.assert_not_called()
+            with self.assertRaisesRegex(ValueError, 'unrecognized primary'):
+                installer.factory_flash_kind(blank[:-1] + b'R')
 
     def test_firmware_does_not_compete_for_configuration_flash(self):
         firmware = (ROOT / 'fw/ulx5m_bootloader.c').read_text(encoding='ascii')
@@ -525,22 +1003,30 @@ class NativeSecondaryOffline(unittest.TestCase):
                 'ports': {'clk25': {'direction': 'input', 'bits': [1]},
                           'led_n': {'direction': 'output', 'bits': list(range(2, 10))}},
                 'cells': {}}}}), encoding='ascii')
-            valid_log = "Info: constraining clock net 'clk25' to 25.00 MHz\n"
-            valid_log += "Max frequency for clock 'clk25': 40.00 MHz (PASS at 25.00 MHz)\n"
+            native_pins = {}
             for i, pad in enumerate(pins):
                 # Real nextpnr GateMate logs use led_n_7..led_n, not [7]..[0].
                 signal = 'led_n' if i == 0 else 'led_n_%d' % i
-                valid_log += "Constraining '$iopadmap$top_ulx5m_gs_secondary.%s' to pad '%s'\n" % (signal, pad)
+                native_pins['$iopadmap$top_ulx5m_gs_secondary.%s' % signal] = pad
+            placement = ((NATIVE_CLOCK, 20.0, CFG_MHZ),)
+            routed = ((NATIVE_CLOCK, 40.0, CFG_MHZ),)
+            valid_log = timing_log(routed, native_pins, placement=placement)
             log.write_text(valid_log, encoding='ascii')
             args = SimpleNamespace(bit=bit, source_sha=manifest, stamp=stamp,
                                    json=netlist, pnr_log=log, seed=160,
                                    inputs=['rtl/top_ulx5m_gs_secondary.v'])
             qualify_native(args)
+            log.write_text(timing_log(placement, native_pins, placement=routed), encoding='ascii')
+            with self.assertRaisesRegex(ValueError, 'native routed timing failed'):
+                qualify_native(args)
+            log.write_text(valid_log, encoding='ascii')
             args.seed = 161
             with self.assertRaisesRegex(ValueError, 'stamp'):
                 qualify_native(args)
             args.seed = 160
-            log.write_text(valid_log.replace('IO_SB_A0', 'IO_SB_B0'), encoding='ascii')
+            wrong_pins = dict(native_pins)
+            wrong_pins['$iopadmap$top_ulx5m_gs_secondary.led_n'] = pins[1]
+            log.write_text(timing_log(routed, wrong_pins, placement=placement), encoding='ascii')
             with self.assertRaisesRegex(ValueError, 'pin changed'):
                 qualify_native(args)
             log.write_text(valid_log, encoding='ascii')

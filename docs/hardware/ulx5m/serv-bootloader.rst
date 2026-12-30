@@ -1,10 +1,254 @@
 ULX5M-GS SERV Bootloader: Setup, Operation, and Recovery
 ========================================================
 
+Before connecting instruments or loading an image, complete the
+:doc:`hardware-test-preflight`.
+
+Current packaged bootloader and runtime
+---------------------------------------
+
+The packaged ULX5M-GS V005 images use seed 160 and OSS CAD Suite
+``2026-12-05``:
+
+.. list-table:: Packaged FPGA images
+   :header-rows: 1
+   :widths: 45 20 35
+
+   * - File
+     - Flash start
+     - Role
+   * - ``bin/fpga_ulx5m_gs_bootloader.bit``
+     - ``0x000000``
+     - USB DFU bootloader, USB revision ``0002``, 421539 bytes
+   * - ``bin/fpga_ulx5m_gs_runtime.bit``
+     - ``0x201000``
+     - USB runtime application, revision ``0100``, 340730 bytes
+   * - ``bin/fpga_ulx5m_gs_FWPM-SRAM-ONLY.bit``
+     - SRAM
+     - SRAM-only maintenance programmer, USB ``0003``, 361610 B
+   * - ``bin/fpga_ulx5m_gs_blinky.bit``
+     - ``0x201000``
+     - Minimal secondary diagnostic, without USB DETACH
+
+The primary and runtime correspond to the build outputs
+``bootloader/top_ulx5m_gs_bootloader-PACK-ONLY.bit`` and
+``runtime-secondary/top_ulx5m_gs_runtime_secondary-SOURCE-CANDIDATE.bit``
+under ``bootloader-serv/build-ulx5m-gs/``. See ``bin/README.md`` and
+``bin/INVENTORY.sha256`` for the exact image hashes. Do not interchange
+primary and secondary images. The standalone PicoRV32 USB probe is no
+longer packaged.
+
+Use ``scripts/factory-install-ulx5m-bootloader.py`` for guarded installation.
+It selects both packaged images by default and validates their pinned release
+hashes and inventory entries. Use ``--from-build`` to select both locally
+built, source-qualified images instead. Neither path bypasses the hardware
+checks, backups or separate flash-write authorizations.
+
+Never install the SRAM-only maintenance programmer in flash. For autonomous SPI boot,
+remove power and physically disconnect Tigard, Saleae and other test wiring.
+Wait ten seconds with all LEDs dark. Use only native module USB.
+
+``bootloader-serv/ulx5m-gs-dfu-runtime.md`` (V005, 2026-12-15)
+
+Normal power-up
+~~~~~~~~~~~~~~~~
+
+With power disconnected, remove Tigard, Saleae and other test wiring.
+Set SW1 OFF/OFF, wait ten seconds with all LEDs dark, then connect the
+module USB cable without pressing BTN2. With the packaged runtime installed,
+expect walking LEDs and USB revision ``0100`` (runtime, not DFU).
+
+Enter DFU mode using BTN2
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+This recovery procedure requires the installed USB DFU bootloader but
+does not require a working secondary.
+
+#. Disconnect all power and test wiring from the ULX5M.
+#. Set both SW1 switches OFF/OFF while powered off.
+#. Wait ten seconds with all LEDs dark.
+#. Press and hold BTN2.
+#. Reconnect the module USB cable while holding BTN2.
+#. Wait for D4 to illuminate and D7 to blink, then release BTN2.
+
+Expect D4/D5/D6 on, D3 off, D7 blinking and no walking LEDs.
+Confirm USB VID:PID ``1D50:614B``, revision ``0002``, before proceeding.
+D7 alone does not prove USB communication. If the expected state is absent,
+stop; do not program flash. To return to runtime, cold boot without BTN2.
+
+Enter DFU mode entirely over USB
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+With SW1 OFF/OFF, cold boot without BTN2 and wait for walking LEDs.
+This is runtime mode, not DFU. From the repository root in WSL:
+
+.. code-block:: bash
+
+   python3 scripts/factory-install-ulx5m-bootloader.py enter-dfu --verbose && \
+       sleep 20 && \
+       python3 scripts/factory-install-ulx5m-bootloader.py claim
+
+Both operations issue no flash programming commands. The host sends DETACH
+once, rediscovers revision ``0002`` on the same physical USB port and claims
+``dfuIDLE``. WSL invokes native Windows Python internally. A claimed primary
+stays in DFU; cold boot without BTN2 again before repeating this test.
+The minimal blinky image cannot perform USB-only return; use BTN2 recovery.
+
+Guarded bootloader and runtime installation
+-------------------------------------------
+
+.. warning:: Persistent flash programming.
+
+   End-to-end hardware qualification of this guided installation path is pending.
+   Do not perform persistent writes without separate authorization.
+
+   Use only on a ULX5M-GS V005. New or erased flash and an existing GateMate
+   primary with or without a secondary at ``0x201000`` are supported.
+   Unrecognized nonblank primary contents require separate recovery analysis.
+   No preliminary bootloader or blinky installation is required.
+
+Use a Tigard with 1.8 V logic, common ground and VTGT disconnected (see
+:doc:`index`). Install Python 3 and PyUSB. Use the bundled Windows openFPGALoader (the qualified custom build)
+with PyUSB and the repository libusb DLL, or validated native Linux
+openFPGALoader v1.2.0 and USB permissions. Under WSL keep the repository on a Windows
+mounted drive (for example, ``/mnt/c``); the script delegates USB and JTAG
+access to Windows. Native Windows packaged installation does not need WSL,
+but its physical installation sequence also requires qualification.
+
+From the repository root, the default command checks both images offline.
+Only the explicit ``install`` command starts the guided installation.
+
+**Ubuntu under WSL (Bash)**
+
+.. code-block:: bash
+
+   cd /mnt/c/workspace/Hazard3-Doom
+   python3 scripts/factory-install-ulx5m-bootloader.py
+
+For read-only factory inspection (volatile SRAM and flash reads only):
+
+.. code-block:: bash
+
+   python3 scripts/factory-install-ulx5m-bootloader.py test-factory-flash
+
+For an explicitly authorized installation:
+
+.. code-block:: bash
+
+   python3 scripts/factory-install-ulx5m-bootloader.py install
+
+**Windows PowerShell (packaged images)**
+
+.. code-block:: powershell
+
+   cd C:\workspace\Hazard3-Doom
+   py -3 .\scripts\factory-install-ulx5m-bootloader.py preflight
+
+The Windows equivalent of the guided installation is
+``py -3 .\scripts\factory-install-ulx5m-bootloader.py install``.
+Native Linux uses the same Python commands as WSL, from its own checkout.
+
+For developers, use ``build --seed 160`` to build and qualify both images
+under WSL or native Linux, then ``install --from-build`` to select those
+outputs. The same option applies to individual image-dependent stages.
+A missing or stale receipt stops qualification. Never regenerate an
+inventory to bypass a packaged image mismatch.
+
+Follow the power, SW1 and BTN2 prompts. No matching ULX5M USB device may
+be present before loading SRAM. Confirm ``PRIMARY-RUNNING`` only after D4
+lights and D7 blinks; otherwise press Enter to cancel. Configuration LEDs
+and programmer completion alone do not establish execution. The installer
+claims DFU and reads all 4 MiB via native USB SPI. For the subsequent
+cold JTAG flash-read stage, leave SW1 ON/ON; user LEDs may remain dark. Six
+matching 4 KiB JTAG reads and the AT25QL321 JEDEC ID ``1F 42 16`` are
+checked against the native SPI sample before primary authorization. Two
+full JTAG backups must match the independent native SPI read, including
+for completely erased flash. Each 128 KiB chunk is compared immediately;
+a mismatch or programmer error stops the operation. Retain the full SRAM
+and flash programmer output in ``jtag.log`` within ``factory-sram-*``,
+``factory-jtag-probe-*`` and ``flash-install-*``. Only the primary 512 KiB partition is written,
+and the entire flash is compared against the expected contents. The
+secondary update uses native USB DFU at ``0x201000``, requires separate
+hash-bound authorization, and compares full-chip native SPI reads before
+and after the update. All sectors outside the updated image are preserved;
+unused bytes in its last erased sector must remain ``0xFF``. It is
+in-place, not atomic. The final test cold boots runtime and verifies USB
+return and DFU retention for 20 seconds.
+
+Use ``--help`` for separate stages, including ``test-primary``,
+``test-jtag-flash`` (existing GateMate primary), ``test-factory-flash``,
+``install-primary``, ``resume-primary`` with the previously SRAM-tested
+SHA-256 on the same board (repeats the SRAM test and cross-checks), ``install-secondary``,
+``test-return``, ``enter-dfu`` and ``claim``. Keep the recovery sessions in
+``bootloader-serv/build-ulx5m-gs/flash-install-*``, ``factory-native-*``
+and ``factory-secondary-*`` under the same build directory and copy them
+outside the build tree before cleaning. On failure stop; no automatic retry or rollback
+is performed by the factory installer. Recovery requires separate analysis
+and authorization. Do not use Python -O.
+
+Hybrid bootstrap for an erased board
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Use this separate qualification path on a designated blank board if
+the SRAM-primary route is unavailable. This path is not yet physically
+qualified. Keep the existing ``install``
+workflow where SRAM configuration succeeds. On a provisioned board,
+use ``enter-dfu``, ``claim`` and the USB maintenance stages. Never erase
+a provisioned board to qualify this path.
+
+#. Run the packaged ``preflight`` offline. With the designated blank
+   board attached, set SW1 ON/ON before power-up. Use Tigard and
+   the platform-specific openFPGALoader identity pinned in
+   ``scripts/openfpgaloader_defaults.py``.
+#. Run ``factory-install-ulx5m-bootloader.py bootstrap-blank``. It checks
+   the pinned primary, JTAG identity and AT25QL321 JEDEC/geometry
+   (64 sectors, 4 MiB) and retains two complete matching all-FF dumps.
+   Blank reads alone do not establish bit alignment. The operator must
+   keep the same designated board attached; these checks cannot uniquely
+   identify the physical board. Nonblank flash or
+   a failed preflight stops the installer before authorization.
+#. Authorize the primary with ``WRITE-BLANK-ULX5M-PRIMARY-512K`` only on
+   the intended board. The JTAG command is
+   ``openFPGALoader -c tigard --freq 1000k -f -o 0 <session>/primary-new.bin``.
+   The installer stages exactly 512 KiB, requests no bulk erase or
+   protection change (the programmer may erase primary sectors as needed), then retains and compares the complete JTAG
+   readback. Any discrepancy stops the workflow without rollback.
+#. Run ``factory-install-ulx5m-bootloader.py finish-bootstrap --bootstrap-session <session> --verify-only``.
+   Set SW1 OFF/OFF with power off, leave Tigard off, and hold BTN2 during
+   ULX5M startup to enter DFU from the flash primary. The existing native
+   USB SPI reader checks the bootloader identity and JEDEC and compares all
+   4 MiB, including the erased tail. This is the primary-only acceptance
+   gate and performs no runtime write.
+#. Once the primary bootstrap is accepted, run ``finish-bootstrap`` with
+   the same session and without ``--verify-only``. It repeats the native
+   check before requesting separate ``REPLACE-SECONDARY-0x201000``
+   authorization. The existing USB updater and full-chip verification
+   install the runtime. Run ``test-return`` to validate runtime boot and
+   USB-only return to DFU.
+
+If a write or readback fails, retain its session and stop without
+restarting the bootstrap. Both new modes use packaged release images.
+
+Historical development and technical reference
+----------------------------------------------
+
+The remaining sections are historical development records and developer
+reference, not installation instructions for the packaged release.
+For normal operation, follow the instructions above.
+
+.. important:: Scope of the remaining procedures
+
+   The restricted bootloader and experimental SRAM-only full-image writer
+   (v2d) procedures below apply only to the matching legacy release and its
+   original bitstreams, not to the packaged USB DFU bootloader. Do not rename or substitute the current images
+   to run the legacy factory installer or legacy flash-update commands.
+   The factory-new installation sequence for the new pair is not qualified
+   by these legacy procedures.
+
 .. important:: Verified configuration and limitations
 
-   The seed-160 ``FWTN`` primary is validated for persistent DFU recovery
-   and autonomous secondary boot. The SRAM-only ``FWTF`` v2d profile is
+   The seed-160 legacy restricted bootloader is validated for persistent DFU recovery
+   and autonomous secondary boot. The experimental SRAM-only full-image writer (v2d) is
    validated for a same-image, 3,026-byte USB secondary rewrite, including
    firmware verification, independent USB readback and full-flash JTAG
    comparison. Updates are in-place; power-loss recovery and larger images
@@ -15,78 +259,6 @@ This guide applies to the Intergalaktik ULX5M-GS **V005** and the
 SERV RV32I bootloader, **not** the Hazard3 CPU or the Doom application. The
 verified secondary in this record is a small walking-LED GateMate image; a
 ULX5M Doom application is a separate integration task.
-
-Factory-new board: initial bootloader installation
---------------------------------------------------
-
-.. note::
-
-   This procedure uses previously verified JTAG flash programming
-   and readback operations. The complete installation sequence has
-   not yet been independently tested on a factory-new board.
-
-.. warning:: Persistent flash programming.
-
-   This writes persistent flash. Use only on a factory-new ULX5M-GS V005
-   with explicit authorization to replace its factory configuration. Do not
-   use the maintenance installer for this task: it requires an existing
-   secondary and a qualified FWTF build. Never install FWTF as the golden primary.
-
-No firmware build is required. Obtain the matching release files
-``bin/ulx5m_gs_bootloader.bit`` (FWTN) and ``bin/ulx5m_gs_blinky.bit``
-with the matching release manifest ``bin/INVENTORY.sha256``. Use a Tigard,
-openFPGALoader v1.2.0 and Python 3. On Windows use the bundled executable;
-on native Ubuntu install a compatible v1.2.0 executable on PATH and configure
-USB permissions. Under WSL, the installer uses the bundled Windows
-executable via Windows interoperability. Keep the repository on a Windows
-drive (for example, ``/mnt/c``); no native WSL USB access is required.
-
-With both devices off, set SW1 ON/ON. Connect Tigard at 1.8 V logic with
-common ground and VTGT disconnected; verify the board voltage domains (see
-:doc:`index`). Power the ULX5M first, then Tigard. Leave BTN2 released.
-Expect a single GateMate IDCODE ``0x20000001`` and flash JEDEC ``1F 42 16``.
-Stop on unexpected devices or errors.
-
-Before any JTAG access, the installer automatically checks both bitstreams
-against their entries in ``bin/INVENTORY.sha256``. No manual hash entry is
-required. A missing inventory, missing or duplicate entry, invalid hash or
-mismatch stops the installer before JTAG access. Use the inventory from the
-same trusted release; do not regenerate it to bypass a mismatch.
-
-Run ``scripts/factory-install-ulx5m-bootloader.py`` from the project root.
-It reads two independent 4 MiB backups in 128 KiB chunks before asking for
-permission to write. Keep the backups outside any disposable build directory.
-The primary occupies 512 KiB at zero; the secondary starts at ``0x201000``.
-Only the primary partition and the secondary's occupied erase sectors are
-replaced. All other bytes must remain unchanged. Do not run with Python -O.
-
-**Windows PowerShell**
-
-.. code-block:: powershell
-
-   cd C:\workspace\Hazard3-Doom
-   py -3 .\scripts\factory-install-ulx5m-bootloader.py
-
-**Ubuntu under WSL (Bash)**
-
-.. code-block:: bash
-
-   cd /mnt/c/workspace/Hazard3-Doom
-   python3 ./scripts/factory-install-ulx5m-bootloader.py
-
-**Native Ubuntu / Linux (Bash)**
-
-.. code-block:: bash
-
-   cd ~/Hazard3-Doom
-   python3 ./scripts/factory-install-ulx5m-bootloader.py
-
-After PASS, power off Tigard and ULX5M, disconnect Tigard, set SW1 OFF/OFF.
-Hold BTN2 before powering the ULX5M; release after USB ``1D50:614B`` enumerates.
-Use the identity query below to confirm FWTN. Power off again, release BTN2,
-and power on: expect the secondary walking LEDs for the demo image.
-If anything fails, stop, retain both factory backups and logs, and do not
-retry or attempt automatic rollback. This procedure has no automatic recovery.
 
 Verified capabilities
 ---------------------
@@ -238,11 +410,15 @@ The device-reported product is ``ULX5M-GS FPGA (DFU Probe)``. Windows can
 show a cached ULX4M-friendly name; identify the device by VID:PID and its
 actual descriptors rather than the tree label.
 
-``FWTN`` and ``FWTF`` are four-byte ASCII **firmware profile identifiers**,
+``FWTN``, ``FWTF`` and ``FWPM`` are four-byte ASCII **firmware profile identifiers**,
 not image filenames, GateMate configuration commands or USB product IDs.
 They occupy bytes 0..3 of the 24-byte vendor STATUS response (request
 ``0x5D``), identifying the firmware currently answering over USB, not the
-contents of secondary flash. Both profiles use USB VID:PID ``1D50:614B``.
+contents of secondary flash. These identifiers are project-specific, not standard DFU terminology. See
+:term:`FWTN`, :term:`FWTF` and :term:`FWPM` for their adopted names.
+The current USB DFU bootloader reports ``FWTF`` as did earlier experimental
+writers. Identify the qualified release by its build and image hash, not
+this identifier alone.
 
 ``FWTN``
    Default restricted profile (build without ``DFU_FULL_IMAGE=1``), installed
@@ -251,14 +427,21 @@ contents of secondary flash. Both profiles use USB VID:PID ``1D50:614B``.
    **not** the full-image updater; the host refuses ``--execute`` on ``FWTN``.
 
 ``FWTF``
-   Opt-in full-image writer (``DFU_FULL_IMAGE=1``), tested by temporary JTAG
-   ``-m`` SRAM loading, **not** installed to primary flash. The v2d candidate
+   Full-image writer profile (``DFU_FULL_IMAGE=1``). The packaged USB DFU
+   bootloader uses this profile with a runtime entry window. The earlier
+   experimental v2d candidate was tested by temporary JTAG ``-m`` SRAM
+   loading, **not** installed to primary flash. That candidate
    passed a physical 3,026-byte secondary rewrite, firmware FINISH and
    independent USB host readback. Two independent post-write 4 MiB JTAG
    dumps, golden ``FWTN`` recovery and autonomous secondary boot also passed.
    Interrupted-write recovery and larger images remain unqualified.
 
-After the four ASCII bytes, STATUS returns five little-endian 32-bit values:
+``FWPM``
+   SRAM-only maintenance programmer for guarded primary flash programming.
+   Never install the programmer itself in persistent flash.
+
+For the restricted and full-image writer profiles, after the four ASCII
+bytes, STATUS returns five little-endian 32-bit values:
 phase, expected image length, expected CRC32, received byte count and error
 code. Phase ``0`` is disarmed, ``1`` armed, ``4`` verifying, ``2`` verified
 and ``3`` failed. An accepted FINISH request is **not** itself proof of
@@ -292,7 +475,7 @@ Newcomer prerequisites
   ``py -3 -m pip install pyusb`` and verify with
   ``py -3 -c "import usb.core"``. Do not install it only in WSL.
 * For temporary FPGA configuration, use the original Windows
-  ``bin/openFPGALoader.exe`` (v1.2.0) and Tigard at 1.8 V logic. Share ground;
+  ``bin/openFPGALoader-v1.2.0.exe`` (v1.2.0) and Tigard at 1.8 V logic. Share ground;
   keep Tigard VTGT disconnected. Do not change Windows USB drivers merely to
   make WSL ``lsusb`` work.
 * Verify the specific V005 board's voltage domains and power wiring first;
@@ -349,8 +532,8 @@ maintain a common ground, and never interrupt flash erase/program power.
 .. code-block:: bash
 
    cd /mnt/c/workspace/Hazard3-Doom/bootloader-serv
-   ../bin/openFPGALoader.exe -c tigard --freq 1000k --detect
-   ../bin/openFPGALoader.exe -c tigard --freq 1000k -m \
+   ../bin/openFPGALoader-v1.2.0.exe -c tigard --freq 1000k --detect
+   ../bin/openFPGALoader-v1.2.0.exe -c tigard --freq 1000k -m \
      "$(wslpath -w "$PWD/build-ulx5m-gs/bootloader/top_ulx5m_gs_bootloader-PACK-ONLY.bit")"
 
 Check JTAG IDCODE ``0x20000001`` and the ``Load SRAM via JTAG: 100%``
@@ -380,13 +563,13 @@ fails or the flash is not the expected AT25QL321 (JEDEC ``1F 42 16``).
 .. code-block:: powershell
 
    cd C:\workspace\Hazard3-Doom
-   .\bin\openFPGALoader.exe -c tigard --freq 1000k --detect
+   .\bin\openFPGALoader-v1.2.0.exe -c tigard --freq 1000k --detect
    $output = "$HOME\ulx5m-bootloader.bin"
    $data = New-Object 'System.Collections.Generic.List[byte]'
    for ($offset = 0; $offset -lt 524288; $offset += 131072) {
        $chunk = "$output.$offset.chunk"
        if (Test-Path $chunk) { throw "Chunk already exists: $chunk" }
-       .\bin\openFPGALoader.exe -c tigard --freq 1000k --dump-flash --file-size 131072 -o $offset $chunk
+       .\bin\openFPGALoader-v1.2.0.exe -c tigard --freq 1000k --dump-flash --file-size 131072 -o $offset $chunk
        if ($LASTEXITCODE -ne 0) { throw "Read failed: $offset" }
        $bytes = [IO.File]::ReadAllBytes($chunk)
        if ($bytes.Length -ne 131072) { throw "Invalid chunk size: $offset" }
@@ -568,7 +751,8 @@ destructive** maintenance operation. Building the bitstream or using ``-m``
 does not install it. The guarded ``tests/ulx5m_flash_install.py`` utility
 is designed for a previously provisioned chip with a verified secondary;
 it performs full-flash backup and primary-only verification/rollback checks.
-It is not a blank-board provisioning recipe. Review its help and preflight,
+For new boards use the canonical factory installer above instead of the
+legacy maintenance invocation. Review its help and preflight,
 retain independent original 4 MiB flash backups, and verify exact image
 hashes before authorizing any primary write. Do not overwrite the proven
 seed-160 primary solely to test the experimental full-image DFU path.

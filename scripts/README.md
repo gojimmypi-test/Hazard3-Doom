@@ -397,6 +397,176 @@ scripts\check_submodules.bat
 - `hazard3-debug.gdb` - GDB command definitions used for source-level Hazard3 debugging through OpenOCD.
 - `return-to-monitor.py` - Sends Ctrl-X over UART to stop a running Doom instance and return to the resident monitor; defaults to `/dev/ttyS7` at 115200 baud.
 - `restart-from-monitor.py` - Sends monitor command `j` over UART to start the already loaded Doom image; defaults to `/dev/ttyS7` at 115200 baud.
+- `factory-install-ulx5m-bootloader.py` - Canonical guided ULX5M-GS bootloader and runtime installation. Uses pinned packaged images by default or locally qualified images with `--from-build`; default preflight is offline.
+- `install-ulx5m-runtime.py` - Compatibility entry point retaining the local-build default for existing image commands.
+
+The packaged seed-160 images are `bin/fpga_ulx5m_gs_bootloader.bit`
+(FWTF-RUNTIME primary, USB revision `0002`, flash start `0x000000`) and
+`bin/fpga_ulx5m_gs_runtime.bit` (runtime secondary, USB revision `0100`,
+flash start `0x201000`). See [bin/README.md](../bin/README.md#ulx5m-gs-bootloader-and-runtime-images)
+for their build-output names and SHA-256 hashes. `bin/fpga_ulx5m_gs_blinky.bit`
+is the separate minimal secondary diagnostic, without USB-only return.
+The separate `bin/fpga_ulx5m_gs_FWPM-SRAM-ONLY.bit` is a volatile
+maintenance writer. Never install it in flash. See the
+[qualified V005 release](../bootloader-serv/ulx5m-gs-dfu-runtime.md#qualified-v005-release).
+
+For an existing USB-readable primary and runtime, the separate
+[guarded native USB primary procedure](#guarded-native-usb-primary-installation)
+uses source-qualified images and preserves the existing secondary.
+
+The factory installer validates both packaged image identities against pinned
+SHA-256 values and their inventory entries. No FPGA toolchain is required
+for packaged installation. Use `--from-build` to select both local build
+outputs and verify their receipts and source fingerprints instead. New or
+erased ULX5M-GS boards and boards with an existing GateMate primary are
+intended targets, including an absent secondary. End-to-end hardware
+qualification of this guided installation path remains pending. Unrecognized nonblank primary
+contents require separate recovery analysis. No preliminary bootloader or
+blinky installation is required.
+
+For ULX5M runtime installation, run from the repository root in WSL:
+
+```bash
+python3 scripts/factory-install-ulx5m-bootloader.py preflight
+# Read-only factory hardware inspection (SRAM load and flash reads):
+python3 scripts/factory-install-ulx5m-bootloader.py test-factory-flash
+# Pending hardware qualification; only with explicit write authorization:
+python3 scripts/factory-install-ulx5m-bootloader.py install
+```
+
+The installer checks the selected images offline, tests the primary in SRAM,
+and requests separate authorization for each flash write. While the SRAM
+primary is claimed in DFU, it reads the entire 4 MiB through native USB SPI.
+Then power off both boards, confirm SW1 ON/ON without reseating it, and
+power ULX5M before Tigard with no BTN2 press. User LEDs may remain dark
+in this JTAG flash-read stage. Six matching 4 KiB JTAG reads with the
+correct JEDEC ID must agree with the native SPI sample. Each 128 KiB
+backup chunk must match the independent native SPI read immediately;
+any mismatch stops the operation. Two complete JTAG backups must match
+before programming; all-FF flash is accepted only after this cross-check. Follow the physical
+SW1, BTN2 and power prompts. Before the SRAM load, no matching ULX5M USB
+device may be present. Confirm `PRIMARY-RUNNING` only when D4 lights and
+D7 blinks after loading SRAM; otherwise press Enter to cancel. Hardware
+configuration LEDs and programmer completion alone do not prove execution.
+Initial JTAG detection runs before the BTN2
+prompt and retries up to three times per attempt group; after three failures,
+check the hardware and explicitly retry or cancel. READY prompts are
+case-insensitive; flash write authorization tokens are case-sensitive.
+All other failures stop the workflow, without automatically retrying writes
+or rolling back. Routine flash-read output is summarized; the complete
+SRAM and flash programmer output and exit codes are retained in `jtag.log`
+files, including errors reported with exit code zero. Retain the guarded
+installer recovery and diagnostic sessions (`flash-install-*`,
+`factory-native-*`, `factory-secondary-*`, `factory-sram-*`,
+`factory-jtag-probe-*`) and copy them outside the build
+tree before cleaning. Do not blindly repeat `install` after a
+flash write; use the appropriate separate stage after checking the failure.
+Use `build --seed 160` to build both images offline and `install --from-build`
+to install those qualified outputs. Use `test-primary` for a
+non-persistent JTAG/USB test, or `claim` to test an already loaded primary.
+Use `test-jtag-flash` for the read-only cold JTAG/SPI test of an existing
+GateMate primary, or `test-factory-flash` to inspect a new or existing board
+with independent native SPI and JTAG backups without writing flash.
+`resume-primary --tested-primary-sha256 <digest>` repeats the SRAM test
+and cross-checks before requesting authorization. Use `install-secondary`
+only with the opt-in primary installed. It compares full-chip native SPI
+reads before and after the update, including the erased final sector padding
+and all untouched sectors. Use `test-return` to verify USB-only return
+after a normal power cycle.
+WSL invokes native Windows Python (`py.exe -3`, PyUSB and the repository
+libusb DLL); Linux USB passthrough is not required. On native Windows,
+`py -3 scripts/factory-install-ulx5m-bootloader.py preflight` checks the
+package without WSL. The Windows `install` command uses native Python and
+the bundled JTAG tool; physical qualification is separate. Source-build
+commands require WSL or native Linux. `--help` lists all stages. Run the offline orchestration tests with
+`python3 scripts/test-install-ulx5m-runtime.py`.
+
+For a **designated blank board only**, the experimental `bootstrap-blank`
+stage bypasses the intermittent SRAM startup path. It requires two complete
+matching all-FF JTAG backups, the exact packaged primary, the pinned
+programmer identity, and separate primary-write authorization. It does not
+bulk erase a provisioned board. Use
+`finish-bootstrap --bootstrap-session <session> --verify-only` to validate
+the flash-booted primary over native USB against the entire expected flash
+before authorizing any secondary write. The same command without
+`--verify-only` repeats that check and requests separate runtime-write
+authorization. This alternative installation path is not yet physically
+qualified; retain all evidence and stop on any discrepancy. See the
+[ULX5M bootloader guide](../docs/hardware/ulx5m/serv-bootloader.rst).
+
+For USB-only return, use `python3 scripts/factory-install-ulx5m-bootloader.py enter-dfu --verbose`
+from WSL or `py -3 scripts/factory-install-ulx5m-bootloader.py enter-dfu --verbose` from Windows.
+Windows uses a fresh native Python/libusb process for each rediscovery attempt
+because an existing process can retain the runtime descriptor after FPGA
+reconfiguration. Linux retains in-process polling. The helper checks the same
+physical USB port, rejects multiple devices and verifies the primary revision,
+DFU interface and dfuIDLE before reporting success. DETACH is sent once;
+rediscovery does not write flash or require BTN2. After normal boot, repeat
+USB-only return and verify `claim` after 20 seconds to check DFU retention.
+The offline USB handoff tests are in `bootloader-serv/tests/test_ulx5m_runtime.py`.
+
+### ULX5M native USB maintenance (read only)
+
+Use the existing primary's native SPI controller to diagnose flash reads
+without the JTAG-to-SPI bypass. From WSL, `sram-probe` runs the existing
+volatile primary test, then verifies three matching 4 KiB native USB reads
+against an independent SHA-256 supplied with `--expected-sha256`.
+
+```bash
+python3 scripts/ulx5m-usb-maintenance.py sram-probe --expected-sha256 <digest>
+```
+
+The digest must come from a known-good read of this same board's current
+flash. With an already running DFU primary, `probe` checks the JEDEC ID,
+GateMate sync and repeated reads; `backup` additionally saves two matching
+4 MiB dumps and a checksum manifest under `bootloader-serv/build-ulx5m-gs/`.
+The full backup uses 32-byte control reads and can be slow. From Windows,
+use `py -3 scripts/ulx5m-usb-maintenance.py probe` or `backup`; WSL delegates
+USB to native Windows Python. Neither mode writes flash. Do not use these
+backups with the JTAG installer as a substitute for its preflight checks.
+Run `python3 scripts/test-ulx5m-usb-maintenance.py` for offline tests.
+
+For the dedicated SRAM primary writer, first complete the full-chip backup and
+build `maintenance-build` in `bootloader-serv`. Run `sram-writer-probe` with
+`--backup-session` and `--expected-sha256` to qualify the read-only access path.
+The helper refuses incomplete backups, unexpected firmware identities and
+incorrect protected ranges. It never arms the writer or programs flash.
+See [SRAM-only primary maintenance](../bootloader-serv/ulx5m-gs-dfu-runtime.md#sram-only-primary-maintenance).
+
+### Guarded native USB primary installation
+
+`ulx5m-usb-primary-install.py` separates offline planning from physical
+programming. Before planning, qualify the maintenance image with
+`sram-writer-probe` and physically test the exact normal runtime primary
+with `factory-install-ulx5m-bootloader.py test-primary --from-build`. Rebuild the normal primary
+if its source receipt is stale. The FWPM SRAM image must never be installed
+in flash. The following command is offline and creates a new plan directory:
+
+```bash
+python3 scripts/ulx5m-usb-primary-install.py plan \
+    --backup-session <verified-backup-directory> \
+    --expected-sha256 <first-4-KiB-SHA256> \
+    --tested-primary-sha256 <physically-tested-normal-primary-SHA256> \
+    --tested-maintenance-sha256 <physically-probed-FWPM-SHA256>
+```
+
+The plan records the padded 512 KiB payload and the expected whole-chip
+checksum. `install --plan-session <plan-directory>` requalifies the
+images, loads only FWPM into SRAM, compares the live 4 MiB flash against
+the verified backup, and asks for an exact interactive authorization.
+No automatic reconfiguration or retry follows a write. A complete
+independent flash read verifies the primary and all protected bytes.
+
+If a write is interrupted, retain both recovery directories and inspect
+the attempt marker before any power cycle. `restore --plan-session
+<plan-directory>` is a separate, explicitly authorized operation: it
+loads FWPM into SRAM again and checks the protected tail against the
+backup before restoring the original 512 KiB. It refuses a changed
+protected tail or a repeated attempt. Never use restore blindly.
+Both physical modes remain subject to board qualification.
+
+Run `python3 scripts/test-ulx5m-usb-primary-install.py` for offline
+protocol, full-chip comparison, and recovery tests.
 
 ### GDB command files
 

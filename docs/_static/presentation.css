@@ -141,6 +141,22 @@
         --h3-border: #59636f;
         --h3-link: #8bcaff;
         --h3-visited: #d7b6ff;
+        /* Used only by the optional Read the Docs search modal (popup).
+           Standard Sphinx search does not use these properties. The modal
+           inherits these documented properties, including inside its shadow DOM. */
+        --readthedocs-search-backdrop-color: rgba(0, 0, 0, 0.65);
+        --readthedocs-search-color: var(--h3-text);
+        --readthedocs-search-content-background-color: var(--h3-page);
+        --readthedocs-search-content-border-color: var(--h3-border);
+        --readthedocs-search-filters-border-color: var(--h3-border);
+        --readthedocs-search-footer-background-color: var(--h3-panel);
+        --readthedocs-search-footer-code-background-color: var(--h3-code);
+        --readthedocs-search-footer-code-border-color: var(--h3-border);
+        --readthedocs-search-input-background-color: var(--h3-code);
+        --readthedocs-search-result-section-border-color: var(--h3-border);
+        --readthedocs-search-result-section-color: var(--h3-text);
+        --readthedocs-search-result-section-highlight-color: var(--h3-link);
+        --readthedocs-search-result-section-subheading-color: var(--h3-muted);
         background: var(--h3-page);
         color: var(--h3-text);
     }
@@ -275,4 +291,34 @@
 @media print {
     .h3-appearance, .h3-code-toolbar, .h3-copy-fallback, .glossary-tooltip,
     .h3-history-controls, .h3-history-toggle, .h3-language-buttons { display: none !important; }
+}
+
+/* Use the same conspicuous warning colors in light and dark appearances.
+ * A canonical production URL is a fallback only when JavaScript is disabled. */
+.h3-test-site {
+    margin-bottom: 16px;
+    padding: 8px 12px;
+    background: #ffdf86;
+    border-bottom: 2px solid #e5a000;
+    color: #302000;
+    text-align: center;
+    font-size: 14px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+html[data-h3-site="production"] .h3-test-site,
+html:not([data-h3-site]) .h3-test-site[data-h3-canonical-production="true"] {
+    display: none;
+}
+/* Override the theme's visited and dark-mode link colors inside the banner. */
+html .wy-nav-content .h3-test-site a:any-link {
+    color: #302000;
+    text-decoration: underline;
+}
+.h3-test-site a:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+@media print {
+    .h3-test-site { display: none; }
 }

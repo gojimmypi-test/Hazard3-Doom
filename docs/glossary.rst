@@ -1382,6 +1382,9 @@ Terms
       storage or loading. The format may include a header, payload, digest,
       signature, or other metadata.
 
+   Firmware profile identifier
+      Four-byte ASCII value in the ULX5M vendor STATUS (0x5D) response, identifying the firmware profile, not a filename, USB product ID or unique release. The expansions of FWTN, FWTF and FWPM below are adopted descriptive names for existing identifiers, not historical acronym derivations.
+
    Firmware signing
       See :term:`Image signing`.
 
@@ -1516,6 +1519,15 @@ Terms
       Testing a parser or program using many varied, malformed, or mutated
       inputs to expose unexpected failures. A successful fuzz test does not
       prove all inputs are safe.
+
+   FWPM
+      Firmware Primary Maintenance. SRAM-only maintenance programmer for guarded primary flash programming. Never install the programmer itself in flash.
+
+   FWTF
+      Firmware Transfer - Full Image. Full-image writer profile. The packaged USB DFU bootloader and earlier experimental writers share this identifier; it does not uniquely identify a release.
+
+   FWTN
+      Firmware Transfer - Native. Legacy restricted bootloader profile; not the full-image updater. Native is part of the adopted name, not a claim of exclusive native USB support.
 
    Gate
       A digital logic function such as AND, OR, or NOT. FPGA logic implements
@@ -2803,6 +2815,16 @@ Terms
       and rewritten through normal operation; permanent provisioning requires
       special care.
 
+   OD1
+      Onboard green status LED on the ULX5M-GS. See :term:`OD2`.
+
+   OD2
+      Onboard red status LED on the ULX5M-GS. The proposal to rename the
+      duplicated D1/D2 silkscreen labels on V005 and potentially earlier
+      revisions is tracked as a suggestion in the `upstream hardware wishlist
+      <https://github.com/intergalaktik/ulx5m-gs/issues/36>`_. It is not a
+      confirmed change for any board revision.
+
    Out-of-tree build
       Generating build output outside the source directory, which helps isolate
       generated files and separate configurations.
@@ -3343,6 +3365,9 @@ Terms
    RTS
       See :term:`CTS / RTS`.
 
+   Runtime
+      Normal FPGA application configuration. The packaged ULX5M USB runtime supports USB DETACH back to the bootloader.
+
    RV32
       The 32-bit RISC-V architecture family, in which integer registers have a
       width of 32 bits. Hazard3 implements RV32, with selected extensions.
@@ -3683,6 +3708,9 @@ Terms
       Static Random Access Memory. Volatile storage that does not require
       DRAM-style periodic refresh. It can refer to CPU data memory or,
       separately, FPGA configuration memory.
+
+   SRAM maintenance programmer
+      Temporary FPGA configuration used for guarded primary flash maintenance; not a persistent bootloader.
 
    STA
       See :term:`Static timing analysis (STA)`.

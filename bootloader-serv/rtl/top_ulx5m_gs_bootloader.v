@@ -37,6 +37,10 @@
  * Offline-qualified only; automatic boot is not yet hardware-proven.
  */
 `default_nettype none
+// Standalone elaboration keeps the original BTN2-only primary by default.
+`ifndef ULX5M_RUNTIME_WINDOW
+`define ULX5M_RUNTIME_WINDOW 0
+`endif
 module top_ulx5m_gs_bootloader (
     input  wire clk25,
     input  wire [2:0] btn_n,
@@ -47,35 +51,48 @@ module top_ulx5m_gs_bootloader (
     inout  wire [3:0] flash_io,
     output wire flash_cs_n,
     output wire flash_sck
+`ifdef ULX5M_STARTUP_DIAG
+    , output wire [5:0] startup_diag
+`endif
 );
+    parameter integer RUNTIME_WINDOW = `ULX5M_RUNTIME_WINDOW;
     localparam integer RAM_AW = 13;
     localparam integer WB_N = 6;
     localparam integer WB_DW = 32;
     localparam integer WB_AW = 16;
 
-    wire clk48, clk_cfg25, reset, locked;
+    wire clk48, clk_cfg25, reset, locked, config_reset;
     sysmgr_gatemate clocks (
         .clk_in(clk25), .rst_in(1'b0),
         .clk_25m(clk_cfg25), .clk_48m(clk48),
-        .rst_out(reset), .locked(locked)
+        .rst_out(reset), .locked(locked), .config_reset(config_reset)
     );
 
     wire fw_reset;
+    wire bram_init_ready, bram_init_failed;
     wire [7:0] fw_led_n;
     wire mode_valid, dfu_selected, btn2_pressed, dfu_enable;
+    wire btn2_selected, dfu_claimed;
     reg [23:0] mode_heartbeat = 24'd0;
     // SERV runs in both modes after BTN2 latches.
-    // USB stays in reset unless BTN2 selects DFU.
+    // USB stays in reset outside DFU or the opt-in claim window.
     ulx5m_btn2_boot_select select_i (
         .clk(clk48), .rst(reset), .btn2_n(btn_n[1]),
-        .mode_valid(mode_valid), .dfu_selected(dfu_selected),
+        .mode_valid(mode_valid), .dfu_selected(btn2_selected),
         .btn2_pressed(btn2_pressed)
     );
+    `ifdef ULX5M_STARTUP_DIAG
+    ulx5m_startup_diagnostic diagnostic_i (
+        .clk25(clk_cfg25), .clk48(clk48), .locked(locked),
+        .config_reset(config_reset), .reset(reset), .mode_valid(mode_valid),
+        .status(startup_diag)
+    );
+    `endif
     // Keep the system-reset/mode-select combinational path away from the
     // CPU and BRAM register enables. Assertion is asynchronous; only
     // deassertion waits for the 48 MHz clock after BTN2 selection latches.
     ulx5m_normal_boot_reset normal_reset_i (
-        .clk(clk48), .rst(reset), .mode_valid(mode_valid),
+        .clk(clk48), .rst(reset), .mode_valid(mode_valid && bram_init_ready && !bram_init_failed),
         .fw_reset(fw_reset)
     );
     assign dfu_enable = mode_valid && dfu_selected && !reset;
@@ -168,11 +185,18 @@ module top_ulx5m_gs_bootloader (
 
     // Firmware is compiled into this word-addressed RAM image before
     // GateMate synthesis. No ECP5 ecpbram patching is needed.
+`ifdef ULX5M_PRIMARY_MAINTENANCE
+    localparam FW_IMAGE = "build-ulx5m-gs/maintenance/ulx5m_bootloader.hex";
+`elsif ULX5M_STARTUP_DIAG
+    localparam FW_IMAGE = "build-ulx5m-gs/startup-diagnostic/ulx5m_bootloader.hex";
+`else
     localparam FW_IMAGE = "build-ulx5m-gs/bootloader/ulx5m_bootloader.hex";
-    soc_bram #(.AW(RAM_AW), .INIT_FILE(FW_IMAGE)) bram_i (
+`endif
+    soc_bram_gatemate #(.AW(RAM_AW), .INIT_FILE(FW_IMAGE)) bram_i (
         .addr(bram_addr), .rdata(bram_rdata),
         .wdata(bram_wdata), .wmsk(bram_wmsk),
-        .we(bram_we), .clk(clk48)
+        .we(bram_we), .clk(clk48), .rst(reset),
+        .ready(bram_init_ready), .failed(bram_init_failed)
     );
 
     // Peripheral 0: minimal LED/button register block, without ECP5 pads.
@@ -283,11 +307,35 @@ module top_ulx5m_gs_bootloader (
             wb_ack_cfg25 <= wb_cyc[5] && !wb_ack_cfg25;
     end
     assign wb_ack[5] = wb_ack_cfg25;
-    assign wb_rdata[5] = 32'd0;
-    ulx5m_cfg_autoboot_25 cfg25_i (
+    // The default primary still uses the original BTN2-only policy.
+    // An opt-in primary permits a host to claim DFU before autoboot commits.
+    generate if (RUNTIME_WINDOW) begin : g_runtime_window
+        wire claim = wb_cyc[5] && !wb_ack_cfg25 && wb_we &&
+                     wb_addr == 0 && wb_wmsk == 4'hf && wb_wdata == 32'h44554652;
+        ulx5m_dfu_entry_window entry_i (
+            .clk(clk48), .rst(fw_reset), .config_reset(config_reset),
+            .mode_valid(mode_valid),
+            .btn2_selected(btn2_selected), .claim(claim),
+            .dfu_selected(dfu_selected), .claimed(dfu_claimed)
+        );
+    end else begin : g_btn2_only
+        assign dfu_selected = btn2_selected;
+        assign dfu_claimed = 1'b0;
+    end endgenerate
+    assign wb_rdata[5] = {31'd0, dfu_claimed};
+`ifdef ULX5M_PRIMARY_MAINTENANCE
+    // Maintenance cannot reconfigure out of SRAM, even if BTN2 was missed.
+    assign release_spi_for_config = 1'b0;
+`else
+    ulx5m_cfg_autoboot_25
+`ifdef ULX5M_STARTUP_DIAG
+        #(.CMD_FILE("build-ulx5m-gs/startup-diagnostic/cmd.hex"))
+`endif
+        cfg25_i (
         .clk25(clk_cfg25), .normal_mode(mode_valid && !dfu_selected),
         .release_spi(release_spi_for_config)
     );
+`endif
 
 endmodule
 `default_nettype wire
