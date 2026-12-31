@@ -222,6 +222,7 @@ d'installation, de vérification et de récupération.
    :maxdepth: 1
 
    serv-bootloader
+   blank-evidence
    hardware-test-preflight
    por-probe
 
