@@ -202,6 +202,21 @@ učvršćenje i GND. Pogledajte :doc:`hardware-test-preflight`
 za provjere Tigarda i :doc:`../../troubleshooting`
 za obvezni postupak oporavka hladnim pokretanjem.
 
+.. figure:: ../../images/ULX5M-GS-SW1-ON-ON.png
+   :alt: SW1 u položaju ON/ON.
+
+   SW1 u položaju ON/ON.
+
+.. figure:: ../../images/ULX5M-GS-SW1-schematic-detail.png
+   :alt: Detalj sheme konfiguracijskog prekidača SW1.
+
+   Detalj sheme konfiguracijskog prekidača SW1.
+
+.. figure:: ../../images/ULX5M-GS-config-set1.png
+   :alt: Referentna tablica konfiguracijskih načina GateMate.
+
+   Referentna tablica konfiguracijskih načina GateMate.
+
 Konfiguracijski flash i kvalifikacija
 --------------------------------------
 

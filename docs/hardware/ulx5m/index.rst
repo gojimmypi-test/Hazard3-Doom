@@ -308,6 +308,16 @@ V005 board measured both ``CFG_MD2`` and ``CFG_MD3`` near 1.8 V with SW1 ON/ON.
 
    **ULX5M-GS SW1 Set to ON/ON**
 
+.. figure:: ../../images/ULX5M-GS-SW1-schematic-detail.png
+   :alt: Configuration switch SW1 schematic detail.
+
+   Configuration switch SW1 schematic detail.
+
+.. figure:: ../../images/ULX5M-GS-config-set1.png
+   :alt: GateMate configuration-mode reference table.
+
+   GateMate configuration-mode reference table.
+
 Set both switches with FPGA power removed. Power-cycle the FPGA to sample
 ``CFG_MD[3:0]``; do not change SW1 while powered. ``BTN2`` is a separate,
 latched **firmware** choice after the primary FPGA configuration loads:

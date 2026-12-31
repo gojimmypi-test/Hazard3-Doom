@@ -207,6 +207,21 @@ fixation mécanique et la masse avant de souder un adaptateur. Consultez
 :doc:`hardware-test-preflight` pour les contrôles Tigard et
 :doc:`../../troubleshooting` pour la récupération après démarrage à froid.
 
+.. figure:: ../../images/ULX5M-GS-SW1-ON-ON.png
+   :alt: SW1 en position ON/ON.
+
+   SW1 en position ON/ON.
+
+.. figure:: ../../images/ULX5M-GS-SW1-schematic-detail.png
+   :alt: Détail du schéma de configuration SW1.
+
+   Détail du schéma de configuration SW1.
+
+.. figure:: ../../images/ULX5M-GS-config-set1.png
+   :alt: Table de référence des modes de configuration GateMate.
+
+   Table de référence des modes de configuration GateMate.
+
 Flash de configuration et qualification
 ---------------------------------------
 
