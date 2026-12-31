@@ -76,7 +76,20 @@ before packing. Seed 160 initially routed at 23.39 MHz (42.75 ns), so the
 build tries a fixed list of eight seeds (160, 1, 5, 42, 53, 161, 123, 2026).
 Only a completed timing-only failure permits another attempt; all other
 errors stop the build. Only the first passing route can be packed. The
-selected seed is recorded in build.ok; per-seed logs are retained. It refuses an existing output directory.
+selected seed is recorded in build.ok; per-seed logs are retained. It
+refuses an existing output directory.
+
+The initial eight-seed hosted build failed timing. The dedicated smoke CI
+now freezes one simulated, BRAM-free 25 MHz netlist, verifies source,
+constraints and tool hashes in eight parallel jobs, and routes seeds 1-64
+without a timing bypass. The final job requires all 64 classified results
+and verifies the resolved POR pin assignments and route hashes. It ranks
+Fmax in results.csv, packs only the highest-frequency passing route (lowest
+seed breaks ties), and publishes a single candidate with SHA256SUMS and a
+JSON build.ok receipt. A non-timing failure or missing result blocks
+qualification; an all-timing-miss sweep publishes the ranking but no image.
+Local build mode keeps the short eight-seed search. The separate full SoC
+seed-sweep workflow is unchanged.
 Do not relax constraints to obtain a bitstream. A successful build is
 not a successful hardware test. The exact generated bitstream is not
 committed or copied into bin/. The workflow publishes it only on success.

@@ -5,8 +5,8 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 root="$(cd ../.. && pwd -P)"
 hdl="$root/third_party/Hazard3/hdl"
 case "${1:-}" in
-    test|build) mode="$1" ;;
-    *) echo "Usage: bash run.sh test|build" >&2; exit 2 ;;
+    test|build|prepare) mode="$1" ;;
+    *) echo "Usage: bash run.sh test|build|prepare" >&2; exit 2 ;;
 esac
 [[ $# == 1 ]]
 expected="$(git -C "$root" ls-tree HEAD third_party/Hazard3 | awk '{print $3}')"
@@ -27,17 +27,22 @@ done < "$hdl/hazard3.f"
 tmp="$(mktemp -d)"
 trap 'rm -rf -- "$tmp"' EXIT
 iverilog -g2012 -s tb -I "$hdl" -o "$tmp/tb" "${sources[@]}" smoke.v tb.sv
-vvp "$tmp/tb"
+vvp "$tmp/tb" | tee "$tmp/sim.log"
 if [[ "$mode" == test ]]; then exit 0; fi
 # No bypass for timing failure or dirty source. Never overwrite a prior build.
 [[ -z "$(git -C "$root" status --porcelain --untracked-files=no)" ]]
 mkdir build
+cp -- "$tmp/sim.log" build/sim.log
 python3 "$root/scripts/check-ulx5m-por-pin.py" --ccf pins.ccf
 # Paths in the Yosys command must not contain whitespace or shell syntax.
 [[ "$hdl" =~ ^[a-zA-Z0-9_./-]+$ ]]
 if ! yosys -p "read_verilog -I$hdl ${sources[*]} smoke.v; synth_gatemate -top ulx5m_hazard3_smoke -luttree -nomx8 -json build/smoke.json; select -assert-none t:CC_BRAM*" >build/synth.log 2>&1; then
     tail -n 80 build/synth.log >&2
     exit 1
+fi
+if [[ "$mode" == prepare ]]; then
+    python3 sweep.py freeze
+    exit 0
 fi
 # Bounded, reproducible placement search. Retry only a completed route whose
 # sole error is the 25 MHz timing miss. Never pack a failed route.
