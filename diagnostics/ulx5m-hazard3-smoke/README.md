@@ -71,8 +71,12 @@ The testbench uses the actual CPU RTL and shortened countdown, checks four
 alternating stores twice (with reset), and runs a negative arithmetic
 comparison which must latch E1. The build checks clean tracked source and
 the recorded submodule, rejects synthesized CC_BRAM cells, requires
-25 MHz routing with seed 160 without timing bypass and audits the reserved
-POR_EN pad before packing. It refuses an existing output directory.
+25 MHz routing without timing bypass and audits the reserved POR_EN pad
+before packing. Seed 160 initially routed at 23.39 MHz (42.75 ns), so the
+build tries a fixed list of eight seeds (160, 1, 5, 42, 53, 161, 123, 2026).
+Only a completed timing-only failure permits another attempt; all other
+errors stop the build. Only the first passing route can be packed. The
+selected seed is recorded in build.ok; per-seed logs are retained. It refuses an existing output directory.
 Do not relax constraints to obtain a bitstream. A successful build is
 not a successful hardware test. The exact generated bitstream is not
 committed or copied into bin/. The workflow publishes it only on success.

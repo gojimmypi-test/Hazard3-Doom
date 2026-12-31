@@ -35,15 +35,57 @@ mkdir build
 python3 "$root/scripts/check-ulx5m-por-pin.py" --ccf pins.ccf
 # Paths in the Yosys command must not contain whitespace or shell syntax.
 [[ "$hdl" =~ ^[a-zA-Z0-9_./-]+$ ]]
-yosys -p "read_verilog -I$hdl ${sources[*]} smoke.v; synth_gatemate -top ulx5m_hazard3_smoke -luttree -nomx8 -json build/smoke.json; select -assert-none t:CC_BRAM*" >build/synth.log 2>&1
-nextpnr-himbaechel --device CCGM1A1 --json build/smoke.json -o ccf=pins.ccf -o out=build/smoke.txt --sdc clk.sdc --router router2 --placer-heap-beta=0.6 --seed 160 -l build/pnr.log >build/pnr-console.log 2>&1
-python3 "$root/scripts/check-ulx5m-por-pin.py" --ccf pins.ccf --pnr-log build/pnr.log
-gmpack build/smoke.txt build/ulx5m-hazard3-smoke-SRAM-ONLY.bit >build/pack.log 2>&1
+if ! yosys -p "read_verilog -I$hdl ${sources[*]} smoke.v; synth_gatemate -top ulx5m_hazard3_smoke -luttree -nomx8 -json build/smoke.json; select -assert-none t:CC_BRAM*" >build/synth.log 2>&1; then
+    tail -n 80 build/synth.log >&2
+    exit 1
+fi
+# Bounded, reproducible placement search. Retry only a completed route whose
+# sole error is the 25 MHz timing miss. Never pack a failed route.
+selected_seed=""
+for seed in 160 1 5 42 53 161 123 2026; do
+    echo "Routing 25 MHz witness with seed $seed"
+    log="build/pnr-seed-$seed.log"
+    out="build/smoke-seed-$seed.txt"
+    if nextpnr-himbaechel --device CCGM1A1 --json build/smoke.json -o ccf=pins.ccf -o "out=$out" --sdc clk.sdc --router router2 --placer-heap-beta=0.6 --seed "$seed" -l "$log" >"build/pnr-seed-$seed-console.log" 2>&1; then
+        # Require a real post-route timing result as well as exit status zero.
+        timing="$(grep -E "^(Info|ERROR): Max frequency for clock 'clk':" "$log" | tail -n 1)"
+        echo "$timing"
+        grep -Eq "^Info: Max frequency for clock 'clk': [0-9.]+ MHz \\(PASS at 25\\.00 MHz\\)$" <<< "$timing"
+        grep -Fxq 'Info: Program finished normally.' "$log"
+        test -s "$out"
+        python3 "$root/scripts/check-ulx5m-por-pin.py" --ccf pins.ccf --pnr-log "$log"
+        mv -- "$out" build/smoke.txt
+        cp -- "$log" build/pnr.log
+        selected_seed="$seed"
+        break
+    fi
+    # The pinned nextpnr reports a completed timing-only failure this way.
+    tail -n 35 "build/pnr-seed-$seed-console.log" >&2
+    if [[ -f "$log" ]] &&
+        [[ "$(grep -c '^ERROR:' "$log")" == 1 ]] &&
+        grep -Eq "^ERROR: Max frequency for clock 'clk': [0-9.]+ MHz \(FAIL at 25\.00 MHz\)$" "$log" &&
+        grep -Fxq 'Info: Program finished normally.' "$log"; then
+        python3 "$root/scripts/check-ulx5m-por-pin.py" --ccf pins.ccf --pnr-log "$log"
+        echo "Seed $seed missed timing; trying next seed" >&2
+    else
+        echo "Non-timing nextpnr failure; stopping" >&2
+        exit 1
+    fi
+done
+if [[ -z "$selected_seed" ]]; then
+    echo "All eight seeds failed the 25 MHz timing requirement" >&2
+    exit 1
+fi
+echo "Selected seed $selected_seed"
+if ! gmpack build/smoke.txt build/ulx5m-hazard3-smoke-SRAM-ONLY.bit >build/pack.log 2>&1; then
+    tail -n 80 build/pack.log >&2
+    exit 1
+fi
 test -s build/ulx5m-hazard3-smoke-SRAM-ONLY.bit
 (
     cd build
     sha256sum ulx5m-hazard3-smoke-SRAM-ONLY.bit smoke.json smoke.txt synth.log pnr.log pack.log > SHA256SUMS
-    printf 'source=%s\nhazard3=%s\nclock_mhz=25\nseed=160\nprofile=SRAM-ONLY\n' "$(git -C "$root" rev-parse HEAD)" "$actual" >build.ok
+    printf 'source=%s\nhazard3=%s\nclock_mhz=25\nseed=%s\nprofile=SRAM-ONLY\n' "$(git -C "$root" rev-parse HEAD)" "$actual" "$selected_seed" >build.ok
     yosys -V >>build.ok
     nextpnr-himbaechel --version >>build.ok 2>&1
     sha256sum "$(command -v gmpack)" >>build.ok
