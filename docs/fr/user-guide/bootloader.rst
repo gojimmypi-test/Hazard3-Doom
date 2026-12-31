@@ -14,9 +14,22 @@ Fonctionnement et récupération du bootloader DFU
    intentionnel du bootloader ou pour récupérer une carte dont le bootloader
    persistant est absent, corrompu ou connu comme incompatible.
 
-Cette page décrit le bootloader USB DFU de niveau carte utilisé par ULX3S et
-ULX4M-LD. L'utilisation DFU normale est volontairement séparée de la procédure
+Cette page décrit le fonctionnement USB DFU des cartes ULX3S, ULX4M-LD et
+ULX5M-GS V005. L'utilisation DFU normale est volontairement séparée de la procédure
 rare de remplacement et de récupération du bootloader.
+
+ULX5M-GS V005
+-------------
+
+Le bootloader SERV fourni prend en charge USB DFU persistant et le
+démarrage automatique du secondaire. Pour SW1, BTN2, JP1, les LED et
+l'identification USB, voir :doc:`../hardware/ulx5m/index`. Pour le démarrage,
+USB DETACH, l'installation protégée et la récupération, voir
+:doc:`../hardware/ulx5m/serv-bootloader`.
+
+N'appliquez pas les dispositions de flash ou les commandes de récupération
+ULX4M à l'ULX5M. Le runtime fourni à LED défilantes est une application
+de diagnostic, pas Doom.
 
 Ne pas confondre ces trois composants
 -------------------------------------
