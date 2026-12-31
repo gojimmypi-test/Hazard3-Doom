@@ -161,6 +161,12 @@ résistances série de 200 ohms. Le banc de configuration/JTAG est ``WA``,
 alimenté en 1,8 V sur le schéma. Le Tigard, alimenté séparément, est configuré
 pour des E/S à 1,8 V ; laissez ``VTGT`` déconnecté et reliez les masses.
 
+Les schémas V005 ``config.kicad_sch`` et ``cm4-gpio.kicad_sch`` routent le JTAG aux mêmes positions du connecteur Raspberry Pi que sur ULX4M-LD. R147-R150 sont indiquées comme montées. Certains supports CM5 utilisent par défaut une référence GPIO de 3,3 V ; vérifier et régler la signalisation compatible à 1,8 V avant le raccordement. Ne jamais piloter la banque JTAG de 1,8 V à 3,3 V.
+
+La section 3.4.1 de DS1001 explique que la réinitialisation globale rétablit le JTAG et que la réaffectation de la banque de configuration aux E/S utilisateur le désactive. Le primaire fourni et FWPM se décodent avec ``GPIO.BANK_CFG 1``. Un TAP inaccessible après configuration est compatible avec cette réaffectation, mais une lecture de bits tous à un ne permet pas de la distinguer d'un défaut d'alimentation ou de câblage. Une réinitialisation TAP par TMS n'est pas une réinitialisation globale. Arrêter en cas d'échec et exiger une remise sous tension complète avant une nouvelle session autorisée.
+
+Sur le schéma V005 (``docs/ulx5m-gs.pdf``, feuille 5, 2025-06-24), D1 (verte, U6/U7) mémorise CFG_DONE haut et D2 (rouge, U8) mémorise CFG_FAILED_N bas. Les deux bascules NAND partagent RST_N actif à l'état bas. Identifier OD1/OD2 par couleur et circuit, séparément des LED utilisateur. Elles peuvent mémoriser des événements distincts ; le tableau 3.3 de DS1001 écarte les impulsions d'échec courtes et met en garde sur CFG_DONE en mode utilisateur. L'historique des LED ne suffit pas à valider un transfert ni à diagnostiquer l'alimentation, les straps ou une alimentation parasite.
+
 .. list-table:: Brochage JTAG sur le connecteur 40 broches
    :header-rows: 1
 

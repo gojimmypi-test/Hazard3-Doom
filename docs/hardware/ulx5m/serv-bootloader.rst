@@ -101,13 +101,20 @@ program pages.
    :header-rows: 1
 
    * - Flash range (inclusive)
+     - Size
      - Use
    * - ``0x000000..0x07FFFF``
-     - Primary bootloader (512 KiB)
-   * - ``0x080000..0x200FFF``
-     - Reserved; preserve all contents
+     - 512 KiB
+     - Primary bootloader
+   * - ``0x080000..0x1FFFFF``
+     - 1.5 MiB
+     - Reserved existing contents; preserve
+   * - ``0x200000..0x200FFF``
+     - 4 KiB
+     - Reserved candidate/metadata sector; preserve
    * - ``0x201000..0x3FFFFF``
-     - Secondary image (maximum 2093056 bytes)
+     - 2,093,056 bytes
+     - Secondary application
 
 These are software address guards, not hardware write protection.
 The secondary updater cannot select arbitrary flash addresses.
@@ -359,6 +366,24 @@ a provisioned board to qualify this path.
 
 If a write or readback fails, retain its session and stop without
 restarting the bootstrap. Both new modes use packaged release images.
+
+Windows USB inspection
+----------------------
+
+In Windows PowerShell, inspect the actual device and bus-reported description:
+
+.. code-block:: powershell
+
+   $dev = Get-PnpDevice -PresentOnly |
+       Where-Object { $_.InstanceId -match 'VID_1D50&PID_614B' }
+   $dev | Format-List Status, Class, FriendlyName, InstanceId
+   $dev | ForEach-Object {
+       Get-PnpDeviceProperty -InstanceId $_.InstanceId |
+           Where-Object { $_.KeyName -match 'BusReportedDeviceDesc|DeviceDesc' } |
+           Format-Table KeyName, Data -AutoSize
+   }
+
+USBView may show ``No open pipes`` because DFU uses EP0, with no additional endpoints. It may also misinterpret the DFU functional descriptor (type ``0x21``) as HID and display unrelated bytes as HID entries. These messages alone do not establish a corrupt descriptor; do not change firmware or drivers solely to eliminate them. Check the actual USB revision and GETSTATE. If multiple devices share the VID:PID, identify the physical device first.
 
 Maintenance and troubleshooting
 -------------------------------

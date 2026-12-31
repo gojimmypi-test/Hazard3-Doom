@@ -102,13 +102,20 @@ et des pages d'écriture de 256 octets.
    :header-rows: 1
 
    * - Plage flash (inclusive)
+     - Taille
      - Utilisation
    * - ``0x000000..0x07FFFF``
-     - Bootloader primaire (512 Kio)
-   * - ``0x080000..0x200FFF``
-     - Réservée ; conserver tout le contenu
+     - 512 Kio
+     - Bootloader primaire
+   * - ``0x080000..0x1FFFFF``
+     - 1,5 Mio
+     - Contenu existant réservé ; conserver
+   * - ``0x200000..0x200FFF``
+     - 4 Kio
+     - Secteur candidat/métadonnées réservé ; conserver
    * - ``0x201000..0x3FFFFF``
-     - Image secondaire (2093056 octets au maximum)
+     - 2 093 056 octets
+     - Application secondaire
 
 Il s'agit de protections d'adresses logicielles, non de protections
 matérielles en écriture. L'outil de mise à jour du secondaire ne permet
@@ -361,6 +368,24 @@ utiliser ``enter-dfu``, ``claim`` et les étapes de maintenance USB.
 
 En cas d'échec, conserver la session et arrêter sans recommencer.
 Les deux étapes utilisent les images fournies.
+
+Inspection USB sous Windows
+---------------------------
+
+Dans Windows PowerShell, inspecter le périphérique et la description signalée par le bus :
+
+.. code-block:: powershell
+
+   $dev = Get-PnpDevice -PresentOnly |
+       Where-Object { $_.InstanceId -match 'VID_1D50&PID_614B' }
+   $dev | Format-List Status, Class, FriendlyName, InstanceId
+   $dev | ForEach-Object {
+       Get-PnpDeviceProperty -InstanceId $_.InstanceId |
+           Where-Object { $_.KeyName -match 'BusReportedDeviceDesc|DeviceDesc' } |
+           Format-Table KeyName, Data -AutoSize
+   }
+
+USBView peut afficher ``No open pipes`` car DFU utilise EP0 sans autres points de terminaison. Il peut aussi confondre le descripteur fonctionnel DFU (type ``0x21``) avec un descripteur HID et afficher des octets étrangers comme entrées HID. Ces messages seuls ne prouvent pas un descripteur corrompu ; ne pas modifier le firmware ou les pilotes uniquement pour les supprimer. Vérifier la révision USB réelle et GETSTATE. Si plusieurs périphériques partagent VID:PID, identifier d'abord le périphérique physique.
 
 Maintenance et dépannage
 -------------------------

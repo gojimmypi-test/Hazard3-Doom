@@ -156,6 +156,12 @@ otpornicima od 200 oma. Konfiguracijska/JTAG banka ``WA`` na shemi ima
 napajanje od 1,8 V. Tigard s odvojenim napajanjem konfiguriran je za
 1,8 V I/O; ``VTGT`` ostavite odspojen i spojite zajednički GND.
 
+Sheme V005 ``config.kicad_sch`` i ``cm4-gpio.kicad_sch`` vode JTAG na iste položaje Raspberry Pi priključka kao ULX4M-LD. R147-R150 označeni su kao ugrađeni. Neke CM5 noseće ploče zadano koriste GPIO referencu od 3,3 V; prije spajanja provjerite i postavite kompatibilne signalne razine od 1,8 V. Nikada ne pobuđujte JTAG banku od 1,8 V naponom od 3,3 V.
+
+DS1001, odjeljak 3.4.1, objašnjava da globalni reset vraća JTAG, a preuzimanje konfiguracijske banke za korisničke I/O signale ga isključuje. Priloženi primar i FWPM dekodiraju se s ``GPIO.BANK_CFG 1``. Nedostupan TAP nakon konfiguracije odgovara preuzimanju banke, ali očitanje samih jedinica ne razlikuje ga od problema napajanja ili ožičenja. TMS reset TAP-a nije globalni reset. Zaustavite se pri neuspjelom skeniranju ili učitavanju i zahtijevajte potpuno ponovno uključivanje prije nove odobrene sesije.
+
+Na shemi V005 (``docs/ulx5m-gs.pdf``, list 5, 2025-06-24), D1 (zelena, U6/U7) pamti visoki CFG_DONE, a D2 (crvena, U8) niski CFG_FAILED_N. Oba NAND sklopa dijele aktivno niski RST_N. OD1/OD2 identificirajte prema boji i sklopu, odvojeno od korisničkih LED-ova. Mogu pamtiti događaje iz različitih trenutaka; DS1001 tablica 3.3 zanemaruje kratke impulse greške i upozorava na CFG_DONE u korisničkom načinu rada. Povijest LED-ova sama ne potvrđuje prijenos niti dijagnosticira napajanje, konfiguracijske veze ili povratno napajanje.
+
 .. list-table:: JTAG pinovi na 40-pinskom konektoru
    :header-rows: 1
 

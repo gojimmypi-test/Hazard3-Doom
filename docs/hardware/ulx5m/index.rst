@@ -219,6 +219,12 @@ resistors. The configuration/JTAG bank is ``WA``, shown with a 1.8 V supply in
 the schematic. The separately powered Tigard is configured for 1.8 V I/O;
 leave Tigard ``VTGT`` disconnected and share GND with the board.
 
+The V005 ``config.kicad_sch`` and ``cm4-gpio.kicad_sch`` route JTAG through the same Raspberry Pi header positions as ULX4M-LD. R147-R150 are marked populated in the schematic. Some CM5 carriers default to a 3.3 V GPIO reference; verify and set compatible 1.8 V signaling before connecting. Never drive the 1.8 V JTAG bank at 3.3 V.
+
+GateMate DS1001 section 3.4.1 explains that global reset restores JTAG and configuration-bank takeover as user I/O removes it. The packaged primary and FWPM decode with ``GPIO.BANK_CFG 1``; a dead TAP after configuration is consistent with takeover, but all-ones scans alone do not distinguish it from power or wiring faults. A TMS TAP reset is not a global reset. Stop on a failed scan or load and require a clean power-up before another authorized session.
+
+On the V005 schematic (``docs/ulx5m-gs.pdf``, sheet 5, 2025-06-24), D1 (green, U6/U7) latches high CFG_DONE and D2 (red, U8) latches low CFG_FAILED_N. Both NAND latches share active-low RST_N. Identify OD1/OD2 by color and circuit, separately from fabric LEDs. Both can retain events from different times; DS1001 Table 3.3 discounts short failure pulses and cautions about CFG_DONE in user mode. LED history alone cannot qualify a transfer or diagnose supply, strap or backfeed faults.
+
 .. list-table:: JTAG wiring on the 40-pin header
    :header-rows: 1
 

@@ -100,13 +100,20 @@ pisanja od 256 bajtova.
    :header-rows: 1
 
    * - Raspon flasha (uključivo)
+     - Veličina
      - Namjena
    * - ``0x000000..0x07FFFF``
-     - Primarni bootloader (512 KiB)
-   * - ``0x080000..0x200FFF``
-     - Rezervirano; sačuvati sav sadržaj
+     - 512 KiB
+     - Primarni bootloader
+   * - ``0x080000..0x1FFFFF``
+     - 1,5 MiB
+     - Rezervirani postojeći sadržaj; sačuvati
+   * - ``0x200000..0x200FFF``
+     - 4 KiB
+     - Rezervirani sektor kandidata/metapodataka; sačuvati
    * - ``0x201000..0x3FFFFF``
-     - Sekundarna slika (najviše 2093056 bajtova)
+     - 2 093 056 bajtova
+     - Sekundarna aplikacija
 
 To su softverske granice adresa, a ne hardverska zaštita od upisa.
 Alat za ažuriranje sekundarne slike ne omogućuje proizvoljne flash
@@ -350,6 +357,24 @@ učitavanje u SRAM uspije. Na provisioniranoj pločici koristite
 
 Kod pogreške sačuvajte sesiju i stanite, bez ponavljanja.
 Oba koraka koriste priložene slike.
+
+USB provjera u Windowsima
+-------------------------
+
+U Windows PowerShellu provjerite uređaj i opis koji prijavljuje sabirnica:
+
+.. code-block:: powershell
+
+   $dev = Get-PnpDevice -PresentOnly |
+       Where-Object { $_.InstanceId -match 'VID_1D50&PID_614B' }
+   $dev | Format-List Status, Class, FriendlyName, InstanceId
+   $dev | ForEach-Object {
+       Get-PnpDeviceProperty -InstanceId $_.InstanceId |
+           Where-Object { $_.KeyName -match 'BusReportedDeviceDesc|DeviceDesc' } |
+           Format-Table KeyName, Data -AutoSize
+   }
+
+USBView može prikazati ``No open pipes`` jer DFU koristi EP0 bez dodatnih krajnjih točaka. Može i pogrešno protumačiti funkcijski DFU deskriptor (tip ``0x21``) kao HID te prikazati nepovezane bajtove kao HID stavke. Te poruke same ne dokazuju oštećen deskriptor; nemojte mijenjati firmware ili upravljačke programe samo radi njihova uklanjanja. Provjerite stvarnu USB reviziju i GETSTATE. Ako više uređaja dijeli VID:PID, prvo identificirajte fizički uređaj.
 
 Održavanje i rješavanje problema
 --------------------------------
