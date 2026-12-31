@@ -267,17 +267,21 @@ SW1 must be changed with the FPGA **powered off**, followed by a cold
 power-on. GateMate samples ``CFG_MD`` at reset; the SERV RTL does not select
 this hardware boot source. Once the primary configuration is loaded, BTN2
 selects its firmware behavior: hold BTN2 during startup for USB DFU and
-release after enumeration, or leave BTN2 released for the normal secondary
-boot path. BTN2 cannot rescue an invalid primary image at flash zero.
+release when D4 lights and D7 blinks, or leave BTN2 released for the normal
+secondary boot path. BTN2 cannot rescue an invalid primary image at flash zero.
 
 See :doc:`../hardware/ulx5m/index` for the V005 pin-level mapping, full SW1
-table, and recovery distinction. The October 26 v55 result is historical. On October 28, the isolated v72
-primary passed SPI-active cold boot and secondary takeover with BTN2 released.
-The v72 primary deliberately has no DFU. For the later integrated primary,
-see :doc:`../hardware/ulx5m/serv-bootloader`.
+table, operating-mode quick reference, and current qualification evidence.
+Keep JP1 closed for the qualified startup procedure. Confirm USB revision
+0100 and GETSTATE 0 in runtime, or revision 0002 and GETSTATE 2 in DFU.
+The packaged USB runtime supports DETACH to DFU; minimal blinky does not.
+See :doc:`../hardware/ulx5m/serv-bootloader` for current procedures.
 
-The port targets the Intergalaktik ULX5M-GS V005 with a Cologne Chip GateMate
-CCGM1A1. It retains the ULX4M bootloader's PicoRV32/USB architecture but uses
+Historical PicoRV32 USB probe
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The earlier probe targets the Intergalaktik ULX5M-GS V005 with a Cologne Chip
+GateMate CCGM1A1. It retains the ULX4M bootloader's PicoRV32/USB architecture but uses
 GateMate-specific PLL, I/O, and build primitives. The probe runs RV32I firmware
 from FPGA BRAM and uses a registered PicoRV32 memory-response stage. USB and
 PicoRV32 share the nominal 48 MHz clock; no clock-domain crossing is needed.
@@ -345,7 +349,8 @@ The build creates ``build-ulx5m-gs/top_ulx5m_gs_bringup.bit`` and
 ``build-ulx5m-gs/top_ulx5m_gs_usb_probe.bit``. GitHub Actions workflow
 ``.github/workflows/bootloader-ulx5m-gs.yml`` passed synthesis, routing,
 timing, simulations, and bitstream packaging. Both images have also been run
-on ULX5M-GS V005 hardware. Persistent flash boot is not implemented.
+on ULX5M-GS V005 hardware. These historical probe images do not implement
+persistent flash boot.
 
 JTAG through the Raspberry Pi carrier
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -646,10 +651,12 @@ and SRAM-loading utility instructions.
 ULX5M-GS SERV bootloader
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
-The earlier PicoRV32 USB/flash integration is distinct from the validated
-seed-160 SERV bootloader. The persistent ``FWTN`` profile provides DFU
+The current packaged seed-160 ``FWTF-RUNTIME`` SERV primary and USB runtime
+support persistent normal and DFU startup on the tested V005 board. The
+historical PicoRV32 probes and the following older SERV profiles are not the
+current packaged pair. The persistent ``FWTN`` profile provided DFU
 recovery and read-only secondary verification. The opt-in ``FWTF`` profile,
-loaded into SRAM through JTAG, supports guarded full-image secondary updates.
+loaded into SRAM through JTAG, supported guarded full-image secondary updates.
 Both identifiers are returned by vendor STATUS request ``0x5D``; they identify
 the running firmware profile, not the secondary image. ``--probe`` accepts
 both profiles, whereas ``--execute`` requires ``FWTF``, explicit approval
@@ -666,8 +673,9 @@ Rare bootloader replacement and recovery
 ----------------------------------------
 
 The procedures below apply to the validated ULX4M-LD bootloader, **not**
-to ULX5M-GS. For its separately qualified boot paths and still-experimental
-full-image USB writer, see :doc:`../hardware/ulx5m/serv-bootloader`.
+to ULX5M-GS. For its separately qualified boot paths and guarded programming
+procedures, see :doc:`../hardware/ulx5m/serv-bootloader`. End-to-end guided
+blank-flash installation and interrupted-write recovery remain unqualified.
 
 .. danger::
 

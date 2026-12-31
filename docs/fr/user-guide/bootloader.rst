@@ -21,10 +21,16 @@ rare de remplacement et de récupération du bootloader.
 ULX5M-GS V005
 -------------
 
-Pour les modes de fonctionnement et la procedure SERV actuelle, voir
-:doc:`../hardware/ulx5m/index` et :doc:`../hardware/ulx5m/serv-bootloader`.
+Pour les modes de fonctionnement et les preuves de qualification actuelles,
+voir :doc:`../hardware/ulx5m/index` et :doc:`../hardware/ulx5m/serv-bootloader`.
+Gardez JP1 fermé pour le démarrage validé. Vérifiez la révision USB 0100
+et GETSTATE 0 en mode runtime, ou la révision 0002 et GETSTATE 2 en DFU.
+Le runtime USB fourni permet DETACH vers DFU ; le blinky minimal ne le
+permet pas.
 
-N'appliquez pas les procedures de recuperation ULX4M a ULX5M.
+N'appliquez pas les procédures de récupération ULX4M à ULX5M.
+L'installation guidée de bout en bout sur flash vierge et la récupération
+après interruption d'écriture restent non qualifiées.
 
 Ne pas confondre ces trois composants
 -------------------------------------

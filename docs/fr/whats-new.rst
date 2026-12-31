@@ -24,7 +24,8 @@ non à des instantanés historiques.
 Modes de fonctionnement ULX5M-GS
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-* **Mis a jour :** :doc:`hardware/ulx5m/index` - guide rapide, verification des LED et de l'etat USB, et statut actuel du bootloader.
+* **Mis à jour :** :doc:`hardware/ulx5m/index` - guide rapide, vérification
+  des LED et de l'état USB, et état actuel de qualification du bootloader.
 
 .. _whats-new-2026-12-22:
 

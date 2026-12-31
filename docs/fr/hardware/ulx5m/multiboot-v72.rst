@@ -3,10 +3,12 @@ ULX5M-GS v72 : démarrage secondaire en fonctionnement vérifié (28 octobre 202
 
 .. important::
 
-   Cette page decrit une experience materielle isolee sur ULX5M-GS V005.
+   Cette page décrit une expérience matérielle **isolée** sur ULX5M-GS V005.
    Le primaire v72 ne prend pas en charge USB DFU. Pour le bootloader SERV
-   integre ulterieur, voir :doc:`serv-bootloader`. Conservez les fichiers
-   de restauration v63c, les sauvegardes du flash et le candidat v72 exact.
+   intégré actuel, voir :doc:`serv-bootloader`. Le plan d'intégration et le
+   suivi ci-dessous décrivent l'état au 28 octobre 2026, non les procédures
+   actuelles. Conservez les fichiers de restauration v63c, les sauvegardes
+   intégrales du flash et le candidat v72 exact.
 
 Preuves de validation matérielle
 --------------------------------

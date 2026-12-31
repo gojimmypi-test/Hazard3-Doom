@@ -30,7 +30,7 @@ board revision before applying them to another unit.
 Operating modes quick reference
 -------------------------------
 
-For the installed Hazard3-Doom bootloader on V005:
+For the packaged seed-160 SERV primary and USB runtime installed on V005:
 
 .. list-table::
    :header-rows: 1
@@ -55,15 +55,18 @@ For the installed Hazard3-Doom bootloader on V005:
 
 Keep JP1 (POR_EN) closed for the current qualified startup procedure.
 Change SW1 only with power removed. For normal or DFU cold boot, disconnect
-external test wiring. For DFU, release BTN2 after D4 lights and D7 blinks.
+Tigard, Saleae and other test wiring, wait ten seconds with all LEDs dark,
+and use native module USB only. For DFU, release BTN2 after D4 lights and D7 blinks.
 After release, D0/D1/D4/D5/D6 are on, D2/D3 off and D7 blinks.
 Both USB modes use VID:PID 1D50:614B; verify the revision and state, not
 just the LEDs. Return to normal mode by cold booting with BTN2 released.
 
 SW1 selects the hardware configuration source; BTN2 selects firmware
-behavior. JTAG can also load a temporary DFU primary into SRAM.
-See :doc:`serv-bootloader` for detailed startup and guarded programming
-procedures, including USB-only DFU entry from the reference runtime.
+behavior. BTN2 recovery requires a working primary, not a working secondary.
+JTAG can load a temporary DFU primary into SRAM; the FWPM maintenance image
+is SRAM-only and must never be installed in flash. The USB runtime supports
+DETACH to the primary; the minimal blinky secondary does not.
+See :doc:`serv-bootloader` for startup and guarded programming procedures.
 
 GPIO stress-test research
 -------------------------
@@ -306,14 +309,19 @@ secondary takeover, **not** qualification of a combined BTN2/DFU bootloader.
 See :doc:`multiboot-v72` and :doc:`bringup`. Do not apply ULX4M flash layouts
 or recovery commands to ULX5M.
 
-The integrated **seed-160 SERV primary** has been verified
-persistently from SPI flash in both BTN2-selected USB DFU and autonomous
-secondary-boot modes. The normal path starts the walking-LED secondary at
-``0x201000``; the DFU path enumerates ``1D50:614B`` and reads the installed
-secondary back with a matching SHA-256. The experimental full-image ``FWTF``
-primary also enumerated and verified the secondary while running from JTAG
-SRAM, but its physical erase/program path remains **unqualified**. See
-:doc:`serv-bootloader` for the current technical guide and safety limits.
+The packaged **seed-160 FWTF-RUNTIME SERV primary** and USB runtime
+are installed at ``0x000000`` and ``0x201000``, respectively. On December 30,
+2026, one V005 board with JP1 closed, direct USB and Saleae disconnected passed
+11 consecutive cold runtime boots, one hour of USB GETSTATE polling in each
+mode, 100 aligned 32-byte flash-read comparisons, and 10 supervised runtime-to-DFU
+transitions. No transfer failures were reported. See the
+`December 30 USB reliability report
+<https://github.com/gojimmypi-test/Hazard3-Doom/blob/761e2c89ebdf8a9a09824aa825a8b0bdb585cf9f/bootloader-serv/ULX5M-USB-RELIABILITY-20261230.md>`_ for the exact images, conditions and limitations.
+This was a read-only test on one board, not production qualification.
+Other accessory disconnections and cable identity were not recorded; PLL
+frequency/lock and electrical reset behavior were not independently qualified.
+End-to-end guided blank-flash installation and interrupted-write recovery
+remain unqualified. See :doc:`serv-bootloader` for current procedures.
 
 Development notes and tested configurations
 -------------------------------------------
@@ -321,8 +329,7 @@ Development notes and tested configurations
 The development record covers SERV DFU, flash backups, BTN2
 selection, toolchain, timing and USB-port results. These are development
 checkpoints. The older v72 secondary takeover experiment remains a useful
-historical reference; the integrated seed-160 primary now passes both
-persistent startup modes. Full-image USB flash writing is still experimental.
+historical reference, not the current integrated DFU bootloader.
 
 .. toctree::
    :maxdepth: 1

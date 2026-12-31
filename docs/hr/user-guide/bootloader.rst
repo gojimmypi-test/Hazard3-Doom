@@ -20,10 +20,16 @@ bootloadera.
 ULX5M-GS V005
 -------------
 
-Za nacine rada i trenutni SERV postupak pogledajte
+Za načine rada i aktualne dokaze kvalifikacije pogledajte
 :doc:`../hardware/ulx5m/index` i :doc:`../hardware/ulx5m/serv-bootloader`.
+Ostavite JP1 zatvoren za provjereno pokretanje. Provjerite USB reviziju 0100
+i GETSTATE 0 u runtimeu ili reviziju 0002 i GETSTATE 2 u DFU načinu.
+Priloženi USB runtime podržava DETACH prema DFU-u; minimalni blinky ne
+podržava ga.
 
-Ne primjenjujte ULX4M postupke oporavka na ULX5M.
+Ne primjenjujte ULX4M postupke oporavka na ULX5M. Cjelovita vođena
+instalacija na prazan flash i oporavak nakon prekinutog upisa još nisu
+kvalificirani.
 
 Nemojte miješati ove tri komponente
 -----------------------------------

@@ -33,41 +33,47 @@ la révision de la carte assemblée avant de les appliquer à une autre unité.
 Guide rapide des modes de fonctionnement
 ----------------------------------------
 
-Pour le bootloader Hazard3-Doom installe sur V005 :
+Pour le primaire SERV seed 160 et le runtime USB fournis, installés sur V005 :
 
 .. list-table::
    :header-rows: 1
 
    * - Mode
      - SW1
-     - BTN2 au demarrage
-     - Resultat attendu
-   * - Developpement JTAG
+     - BTN2 au démarrage
+     - Résultat attendu
+   * - Développement JTAG
      - ON/ON
      - Selon l'application
-     - Programmateur externe (p. ex. Tigard), sans demarrage SPI automatique.
+     - Programmateur externe (p. ex. Tigard), sans démarrage SPI automatique.
    * - Mode utilisateur normal
      - OFF/OFF
-     - Relache
-     - Application secondaire ; LED defilantes avec le runtime de reference.
-       Revision USB 0100, GETSTATE 0 (appIDLE).
+     - Relâché
+     - Application secondaire ; LED défilantes avec le runtime de référence.
+       Révision USB 0100, GETSTATE 0 (appIDLE).
    * - Mode bootloader DFU
      - OFF/OFF
      - Maintenu avant la mise sous tension
-     - Le primaire reste actif ; revision USB 0002, GETSTATE 2 (dfuIDLE).
+     - Le primaire reste actif ; révision USB 0002, GETSTATE 2 (dfuIDLE).
 
-Gardez JP1 (POR_EN) ferme pour la procedure de demarrage actuellement validee.
-Modifiez SW1 uniquement hors tension. Pour un demarrage normal ou DFU a froid,
-debranchez les cables de test externes. En DFU, relachez BTN2 lorsque D4
-s'allume et D7 clignote. Ensuite D0/D1/D4/D5/D6 sont allumees, D2/D3 eteintes
-et D7 clignote. Les deux modes USB utilisent VID:PID 1D50:614B ; verifiez
-la revision et l'etat, pas seulement les LED. Pour revenir au mode normal,
-redemarrez a froid sans appuyer sur BTN2.
+Gardez JP1 (POR_EN) fermé pour la procédure de démarrage validée.
+Modifiez SW1 uniquement hors tension. Pour un démarrage normal ou DFU à froid,
+débranchez Tigard, Saleae et les autres sondes, attendez dix secondes avec
+toutes les LED éteintes et utilisez uniquement l'USB natif du module.
+En DFU, relâchez BTN2 lorsque D4 s'allume et D7 clignote.
+Ensuite D0/D1/D4/D5/D6 sont allumées, D2/D3 éteintes et D7 clignote.
+Les deux modes USB utilisent VID:PID 1D50:614B ; vérifiez la révision et
+l'état, pas seulement les LED. Pour revenir au mode normal, redémarrez à
+froid sans appuyer sur BTN2.
 
-SW1 choisit la source de configuration materielle ; BTN2 choisit le
-comportement du firmware. JTAG permet aussi de charger un primaire DFU
-temporaire en SRAM. Voir :doc:`serv-bootloader` pour les procedures de
-demarrage et de programmation protegees, dont l'entree DFU par USB seul.
+SW1 choisit la source de configuration matérielle ; BTN2 choisit le
+comportement du firmware. La récupération par BTN2 exige un primaire
+fonctionnel, mais pas de secondaire fonctionnel. JTAG permet de charger
+un primaire DFU temporaire en SRAM ; le programme de maintenance FWPM
+est réservé à la SRAM et ne doit jamais être installé en flash.
+Le runtime USB permet DETACH vers le primaire ; le secondaire blinky
+minimal ne le permet pas. Voir :doc:`serv-bootloader` pour les procédures
+de démarrage et de programmation protégées.
 
 Domaines de tension GPIO et éléments de preuve
 -----------------------------------------------
@@ -209,14 +215,21 @@ supposer que la copie incluse est la dernière version.
 État actuel du bootloader SERV
 ------------------------------
 
-Le primaire SERV persistant seed 160 fonctionne sur la carte V005 :
-BTN2 maintenu au démarrage active USB DFU ``1D50:614B`` et BTN2 relâché
-démarre automatiquement le secondaire natif à ``0x201000``.
-Les 3 026 octets du secondaire ont été relus et vérifiés par SHA-256,
-avec ``FWTN`` (primaire persistant) et ``FWTF`` (chargé en SRAM par JTAG).
-La programmation complète par USB et le retour arrière atomique ne sont
-pas qualifiés. Consulter :doc:`serv-bootloader` pour les procédures
-d'installation, de vérification et de récupération.
+Le **primaire SERV FWTF-RUNTIME seed 160** et le runtime USB fournis sont
+installés respectivement à ``0x000000`` et ``0x201000``. Le 30 décembre 2026,
+une carte V005, JP1 fermé, USB direct et Saleae débranché, a réussi 11 démarrages à
+froid consécutifs du runtime, une heure d'interrogations USB GETSTATE dans
+chaque mode, 100 comparaisons de lectures flash alignées de 32 octets et 10 transitions
+runtime vers DFU supervisées. Aucun échec de transfert n'a été signalé.
+Voir le `rapport de fiabilité USB du 30 décembre
+<https://github.com/gojimmypi-test/Hazard3-Doom/blob/761e2c89ebdf8a9a09824aa825a8b0bdb585cf9f/bootloader-serv/ULX5M-USB-RELIABILITY-20261230.md>`_ pour les images exactes, les conditions et les limites.
+Cet essai en lecture seule sur une carte ne constitue pas une qualification
+pour la production. L'identité du câble et la déconnexion des autres
+accessoires n'ont pas été consignées ; la fréquence et le verrouillage de
+la PLL et le reset électrique n'ont pas été qualifiés indépendamment.
+L'installation guidée de bout en bout sur flash vierge
+et la récupération après interruption d'écriture restent non qualifiées.
+Voir :doc:`serv-bootloader` pour les procédures actuelles.
 
 .. toctree::
    :maxdepth: 1

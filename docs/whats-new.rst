@@ -24,7 +24,8 @@ in the selected documentation version, not historical snapshots.
 ULX5M-GS operating modes
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
-* **Updated:** :doc:`hardware/ulx5m/index` - startup quick reference, LED and USB state checks, and current bootloader status.
+* **Updated:** :doc:`hardware/ulx5m/index` - startup quick reference, LED and
+  USB state checks, and current bootloader qualification status.
 
 .. _whats-new-2026-12-22:
 

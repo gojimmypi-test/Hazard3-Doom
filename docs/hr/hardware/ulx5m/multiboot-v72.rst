@@ -3,10 +3,12 @@ ULX5M-GS v72: Potvrđeno pokretanje sekundarne slike tijekom rada (28. listopada
 
 .. important::
 
-   Ova stranica opisuje izolirani hardverski pokus na ULX5M-GS V005.
-   Primarna slika v72 ne podrzava USB DFU. Za kasniji integrirani SERV
-   bootloader pogledajte :doc:`serv-bootloader`. Sacuvajte datoteke za
-   obnovu v63c, potpune kopije flasha i tocan kandidat v72.
+   Ova stranica opisuje uspješan **izolirani** hardverski pokus na ULX5M-GS V005.
+   Primarna slika v72 ne podržava USB DFU. Za trenutni integrirani SERV
+   bootloader pogledajte :doc:`serv-bootloader`. Plan integracije i daljnji
+   koraci u nastavku opisuju stanje 28. listopada 2026., a ne aktualne upute
+   za rad. Sačuvajte datoteke za obnovu v63c, potpune sigurnosne kopije flasha
+   i točan kandidat v72.
 
 Dokazi hardverskog ispitivanja
 ------------------------------

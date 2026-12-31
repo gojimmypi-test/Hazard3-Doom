@@ -19,10 +19,11 @@ aktualne stranice odabrane verzije, a ne na povijesne snimke.
 
 .. _whats-new-2026-12-25-01:
 
-Nacini rada ULX5M-GS
+Načini rada ULX5M-GS
 ~~~~~~~~~~~~~~~~~~~~
 
-* **Azurirano:** :doc:`hardware/ulx5m/index` - brzi pregled, provjera LED i USB stanja te trenutno stanje bootloadera.
+* **Ažurirano:** :doc:`hardware/ulx5m/index` - brzi pregled, provjera LED i
+  USB stanja te trenutno stanje kvalifikacije bootloadera.
 
 .. _whats-new-2026-12-22:
 

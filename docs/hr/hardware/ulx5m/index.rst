@@ -28,44 +28,50 @@ provjerite reviziju stvarno sastavljene pločice.
    Pretvarač razina na signalima sam po sebi ne rješava napajanje **VDD_EA**
    koje prelazi dopuštenu granicu.
 
-Brzi pregled nacina rada
+Brzi pregled načina rada
 ------------------------
 
-Za instalirani Hazard3-Doom bootloader na V005:
+Za priloženu primarnu sliku SERV sa sjemenom 160 i USB runtime na V005:
 
 .. list-table::
    :header-rows: 1
 
-   * - Nacin rada
+   * - Način rada
      - SW1
      - BTN2 pri pokretanju
-     - Ocekivani rezultat
+     - Očekivani rezultat
    * - JTAG razvoj
      - ON/ON
      - Ovisi o aplikaciji
      - Vanjski programator (npr. Tigard), bez automatskog SPI pokretanja.
-   * - Normalni korisnicki nacin
+   * - Normalni korisnički način
      - OFF/OFF
-     - Otpusten
-     - Sekundarna aplikacija; pomicanje LED uzorka s referentnim runtimeom.
+     - Otpušten
+     - Sekundarna aplikacija; pomični LED uzorak s referentnim runtimeom.
        USB revizija 0100, GETSTATE 0 (appIDLE).
-   * - DFU bootloader nacin
+   * - DFU bootloader način
      - OFF/OFF
-     - Drzati prije ukljucivanja napajanja
+     - Držati prije uključivanja napajanja
      - Primarna slika ostaje aktivna; USB revizija 0002, GETSTATE 2 (dfuIDLE).
 
-Ostavite JP1 (POR_EN) zatvoren za trenutno provjereni postupak pokretanja.
+Ostavite JP1 (POR_EN) zatvoren za provjereni postupak pokretanja.
 Mijenjajte SW1 samo bez napajanja. Za hladno normalno ili DFU pokretanje
-odspojite vanjske ispitne vodove. Za DFU otpustite BTN2 kada D4 zasvijetli
-i D7 treperi. Nakon toga D0/D1/D4/D5/D6 svijetle, D2/D3 ne svijetle, a D7
-treperi. Oba USB nacina koriste VID:PID 1D50:614B; provjerite reviziju i
-stanje, ne samo LED. Za povratak u normalni nacin hladno pokrenite plocicu
-s otpustenim BTN2.
+odspojite Tigard, Saleae i ostale sonde, pričekajte deset sekundi dok su
+sve LED diode ugašene i koristite samo izvorni USB priključak modula.
+Za DFU otpustite BTN2 kada D4 zasvijetli i D7 treperi.
+Nakon toga D0/D1/D4/D5/D6 svijetle, D2/D3 ne svijetle, a D7 treperi.
+Oba USB načina koriste VID:PID 1D50:614B; provjerite reviziju i stanje,
+ne samo LED. Za povratak u normalni način hladno pokrenite pločicu
+s otpuštenim BTN2.
 
-SW1 bira izvor hardverske konfiguracije; BTN2 bira ponasanje firmwarea.
-JTAG moze ucitati i privremenu primarnu DFU sliku u SRAM.
-Pogledajte :doc:`serv-bootloader` za detaljne postupke pokretanja i
-zasticenog programiranja, ukljucujuci ulazak u DFU samo putem USB-a.
+SW1 bira izvor hardverske konfiguracije; BTN2 bira ponašanje firmwarea.
+Oporavak putem BTN2 zahtijeva ispravnu primarnu sliku, ali ne i ispravnu
+sekundarnu sliku. JTAG može učitati privremenu primarnu DFU sliku u SRAM;
+program za održavanje FWPM namijenjen je samo SRAM-u i nikada se ne smije
+upisati u flash. USB runtime podržava DETACH prema primarnoj slici;
+minimalna sekundarna blinky slika ne podržava ga.
+Pogledajte :doc:`serv-bootloader` za postupke pokretanja i zaštićenog
+programiranja.
 
 GPIO naponske domene i dokazi
 -----------------------------
@@ -203,13 +209,21 @@ da pretpostavite kako je lokalna kopija najnovija.
 Trenutni status SERV bootloadera
 --------------------------------
 
-Trajni SERV primarni bitstream, sjeme 160, provjeren je na pločici V005:
-BTN2 pritisnut pri pokretanju odabire USB DFU ``1D50:614B``; s otpuštenim
-BTN2 autonomno se pokreće sekundarna slika s ``0x201000``.
-Svih 3026 bajtova sekundarne slike pročitano je i provjereno SHA-256
-pomoću ``FWTN`` (trajni) i ``FWTF`` (privremeni JTAG SRAM) profila.
-Stvarni puni USB zapis i atomski oporavak nisu kvalificirani.
-Za instalaciju, rad i oporavak pogledajte :doc:`serv-bootloader`.
+Priložena **primarna SERV FWTF-RUNTIME slika sa sjemenom 160** i USB
+runtime instalirani su na ``0x000000`` odnosno ``0x201000``. Dana 30. prosinca
+2026. jedna pločica V005 sa zatvorenim JP1, izravnim USB-om i odspojenim
+Saleaeom uspješno je
+izvršila 11 uzastopnih hladnih pokretanja runtimea, jedan sat USB GETSTATE
+upita u svakom načinu, 100 usporedbi poravnatih očitanja flasha od 32 bajta i 10
+nadziranih prijelaza iz runtimea u DFU. Nije prijavljen nijedan neuspjeli
+prijenos. Pogledajte `izvješće o pouzdanosti USB-a od 30. prosinca
+<https://github.com/gojimmypi-test/Hazard3-Doom/blob/761e2c89ebdf8a9a09824aa825a8b0bdb585cf9f/bootloader-serv/ULX5M-USB-RELIABILITY-20261230.md>`_ za točne slike, uvjete i ograničenja.
+Ispitivanje samo čitanjem na jednoj pločici ne predstavlja kvalifikaciju
+za proizvodnju. Identitet kabela i odspajanje ostale dodatne opreme nisu
+zabilježeni; frekvencija i zaključavanje PLL-a te električno resetiranje
+nisu neovisno kvalificirani. Cjelovita vođena instalacija na prazan flash i oporavak
+nakon prekinutog upisa još nisu kvalificirani.
+Za aktualne postupke pogledajte :doc:`serv-bootloader`.
 
 .. toctree::
    :maxdepth: 1
