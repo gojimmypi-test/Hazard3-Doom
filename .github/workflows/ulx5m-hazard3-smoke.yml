@@ -1,0 +1,49 @@
+name: ULX5M Hazard3 SRAM-only smoke
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - 'diagnostics/ulx5m-hazard3-smoke/**'
+      - 'third_party/Hazard3'
+      - 'scripts/check-ulx5m-por-pin.py'
+      - '.github/workflows/ulx5m-hazard3-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          submodules: recursive
+      - uses: YosysHQ/setup-oss-cad-suite@v4
+        with:
+          version: '2026-12-05'
+          github-token: ${{ github.token }}
+          python-override: true
+      - name: Simulate, route and pack isolated CPU witness
+        run: bash diagnostics/ulx5m-hazard3-smoke/run.sh build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ulx5m-hazard3-smoke-SRAM-ONLY-${{ github.run_id }}
+          path: |
+            diagnostics/ulx5m-hazard3-smoke/build/ulx5m-hazard3-smoke-SRAM-ONLY.bit
+            diagnostics/ulx5m-hazard3-smoke/build/SHA256SUMS
+            diagnostics/ulx5m-hazard3-smoke/build/build.ok
+            diagnostics/ulx5m-hazard3-smoke/build/smoke.json
+            diagnostics/ulx5m-hazard3-smoke/build/smoke.txt
+            diagnostics/ulx5m-hazard3-smoke/build/synth.log
+            diagnostics/ulx5m-hazard3-smoke/build/pnr.log
+            diagnostics/ulx5m-hazard3-smoke/build/pack.log
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: ulx5m-hazard3-smoke-failure-logs-${{ github.run_id }}
+          path: diagnostics/ulx5m-hazard3-smoke/build/*.log
+          if-no-files-found: ignore
