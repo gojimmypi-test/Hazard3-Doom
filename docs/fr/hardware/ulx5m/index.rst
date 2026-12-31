@@ -246,6 +246,12 @@ Sources et vérification des révisions
 * `Cologne Chip DS1001, fiche technique GateMate FPGA
   <https://colognechip.com/docs/ds1001-gatemate1-datasheet-latest.pdf>`_ -
   septembre 2026 ; tableaux 4.1 et 4.5 (limites d'alimentation et des GPIO).
+* `Guide de démarrage de la chaîne GateMate
+  <https://colognechip.com/programmable-logic/gatemate/gatemate-toolchain-quickstart/>`_
+* `Cologne Chip UG1001, section 7.6
+  <https://www.colognechip.com/docs/ug1001-gatemate1-primitives-library-latest.pdf>`_
+* `Recherche sur la surtension GPIO (ne définit pas les limites de fonctionnement sûres)
+  <https://github.com/pu-cc/gm_gpio_ringosc>`_
 * `Cologne Chip UG1003, guide d'interface avec les périphériques 3,3 V
   <https://www.colognechip.com/docs/ug1003-gatemate1-level-shifting-latest.pdf>`_
   - août 2025 ; section 1 et exemples d'interface.

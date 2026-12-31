@@ -364,6 +364,10 @@ Sources and revision checks
 * `Cologne Chip DS1001, GateMate FPGA datasheet
   <https://colognechip.com/docs/ds1001-gatemate1-datasheet-latest.pdf>`_ -
   September 2026; Tables 4.1 and 4.5 (supply and GPIO limits).
+* `GateMate toolchain quickstart
+  <https://colognechip.com/programmable-logic/gatemate/gatemate-toolchain-quickstart/>`_
+* `Cologne Chip UG1001, section 7.6
+  <https://www.colognechip.com/docs/ug1001-gatemate1-primitives-library-latest.pdf>`_
 * `Cologne Chip UG1003, 3.3 V peripheral interface guide
   <https://www.colognechip.com/docs/ug1003-gatemate1-level-shifting-latest.pdf>`_
   - August 2025; Section 1 and the interfacing examples.

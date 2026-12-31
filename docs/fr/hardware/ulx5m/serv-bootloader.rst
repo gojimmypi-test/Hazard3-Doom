@@ -393,6 +393,10 @@ d'écriture. Voir le `dossier de version <https://github.com/gojimmypi-test/Haza
 `rapport de qualification USB <https://github.com/gojimmypi-test/Hazard3-Doom/blob/3795fae3f24e29ff2ca8818082dff576e1792148/bootloader-serv/ULX5M-USB-RELIABILITY-20261230.md>`_ pour les empreintes,
 conditions et résultats.
 
+* `Source TinyDFU ULX5M (référence amont, pas une procédure d'installation SERV)
+  <https://github.com/pu-cc/tinydfu-bootloader/tree/master/boards/ulx5m>`_
+* `Source Microsoft USBView (DisplayHidDescriptor ; diagnostic des descripteurs côté hôte)
+  <https://github.com/microsoft/Windows-driver-samples/blob/main/usb/usbview/display.c>`_
 * :doc:`index` - matériel, modes de fonctionnement et limites électriques.
 * :doc:`blank-evidence` - preuves requises pour la flash vierge.
 * `Référence technique archivée <https://github.com/gojimmypi-test/Hazard3-Doom/blob/3795fae3f24e29ff2ca8818082dff576e1792148/docs/fr/hardware/ulx5m/serv-bootloader.rst>`_ - procédures

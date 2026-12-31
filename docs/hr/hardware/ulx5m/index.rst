@@ -240,6 +240,12 @@ Izvori i provjera revizija
 * `Cologne Chip DS1001, podatkovni list GateMate FPGA
   <https://colognechip.com/docs/ds1001-gatemate1-datasheet-latest.pdf>`_ -
   rujan 2026.; tablice 4.1 i 4.5 (ograničenja napajanja i GPIO-a).
+* `Vodič za početak rada s alatima GateMate
+  <https://colognechip.com/programmable-logic/gatemate/gatemate-toolchain-quickstart/>`_
+* `Cologne Chip UG1001, odjeljak 7.6
+  <https://www.colognechip.com/docs/ug1001-gatemate1-primitives-library-latest.pdf>`_
+* `Istraživanje prenapona GPIO-a (ne definira sigurne radne granice)
+  <https://github.com/pu-cc/gm_gpio_ringosc>`_
 * `Cologne Chip UG1003, vodič za povezivanje s 3,3 V periferijama
   <https://www.colognechip.com/docs/ug1003-gatemate1-level-shifting-latest.pdf>`_
   - kolovoz 2025.; odjeljak 1 i primjeri povezivanja.

@@ -391,6 +391,10 @@ interrupted-write recovery. See the
 `USB qualification report <https://github.com/gojimmypi-test/Hazard3-Doom/blob/3795fae3f24e29ff2ca8818082dff576e1792148/bootloader-serv/ULX5M-USB-RELIABILITY-20261230.md>`_ for exact image hashes,
 conditions and results.
 
+* `TinyDFU ULX5M source (upstream reference, not current SERV installation instructions)
+  <https://github.com/pu-cc/tinydfu-bootloader/tree/master/boards/ulx5m>`_
+* `Microsoft USBView source (DisplayHidDescriptor; host descriptor diagnostics)
+  <https://github.com/microsoft/Windows-driver-samples/blob/main/usb/usbview/display.c>`_
 * :doc:`index` - hardware, operating modes and electrical limits.
 * :doc:`blank-evidence` - independent blank-flash evidence requirements.
 * `Archived technical reference <https://github.com/gojimmypi-test/Hazard3-Doom/blob/3795fae3f24e29ff2ca8818082dff576e1792148/docs/hardware/ulx5m/serv-bootloader.rst>`_ - superseded

@@ -381,6 +381,10 @@ prazan flash ili oporavak nakon prekinutog upisa. Pogledajte
 `izvješće o kvalifikaciji USB-a <https://github.com/gojimmypi-test/Hazard3-Doom/blob/3795fae3f24e29ff2ca8818082dff576e1792148/bootloader-serv/ULX5M-USB-RELIABILITY-20261230.md>`_ za točne kontrolne vrijednosti,
 uvjete i rezultate.
 
+* `Izvorni kod TinyDFU ULX5M (uzvodna referenca, ne upute za instalaciju SERV-a)
+  <https://github.com/pu-cc/tinydfu-bootloader/tree/master/boards/ulx5m>`_
+* `Izvorni kod Microsoft USBView (DisplayHidDescriptor; dijagnostika deskriptora na računalu)
+  <https://github.com/microsoft/Windows-driver-samples/blob/main/usb/usbview/display.c>`_
 * :doc:`index` - hardver, načini rada i električna ograničenja.
 * :doc:`blank-evidence` - zahtjevi za dokaze o praznom flashu.
 * `Arhivirana tehnička referenca <https://github.com/gojimmypi-test/Hazard3-Doom/blob/3795fae3f24e29ff2ca8818082dff576e1792148/docs/hr/hardware/ulx5m/serv-bootloader.rst>`_ - postupci
