@@ -31,6 +31,11 @@ provjerite reviziju stvarno sastavljene pločice.
 Brzi pregled načina rada
 ------------------------
 
+.. figure:: ../../images/sw-settings.png
+   :alt: SW1 prekidači modula ULX5M-GS V005
+
+   SW1 prekidači modula ULX5M-GS V005.
+
 Za priloženu primarnu sliku SERV sa sjemenom 160 i USB runtime na V005:
 
 .. list-table::
@@ -117,7 +122,7 @@ pretpostavljaju da je napajanje GateMatea unutar propisanih granica.
 USB-C priključak
 ----------------
 
-Eksperimentalna implementacija USB uređaja koristi sljedeće EA pinove:
+USB uređaj koristi sljedeće EA pinove:
 
 .. list-table:: USB pinovi u portu ULX5M-GS
    :header-rows: 1
@@ -135,22 +140,12 @@ Eksperimentalna implementacija USB uređaja koristi sljedeće EA pinove:
      - Dijeli banku EA i njen VDDIO
    * - Upravljanje USB priključenjem
      - ``IO_EA_A2``
-     - U trenutnoj USB probi upravlja pull-up otpornikom
+     - Upravlja USB pull-up otpornikom
 
-Oscilator od 25 MHz na pločici referencija je eksperimentalnom USB PLL-u.
-Jedna ranija proba proizvodila je približno 47,9167 MHz za nominalni
-USB takt od 48 MHz. Konfiguracija PLL-a, postignuti Fmax nakon usmjeravanja,
-točnost USB takta i integritet signala zasebna su pitanja: prolaz vremenske
-analize ne dokazuje usklađenost USB signala ni pouzdanu enumeraciju.
-
-U listopadu 2026. USB proba učitana u FPGA SRAM preko JTAG-a uspješno se
-enumerirala u Windowsu. Kasniji razvoj endpointa nula sa SERV procesorom
-također se enumerirao, ali ponavljani zahtjevi za USB deskriptorima ponekad
-su zakazali nakon prethodno uspješnih prijenosa. Uzrok nije pouzdano
-povezan sa SERV jezgrom, USB RTL-om, timingom ni naponima pločice. Takvi
-povremeni kvarovi ne dokazuju ni da je VDD_EA od 3,3 V siguran, ni da
-je on uzrok problema. Pogledajte :doc:`../../user-guide/bootloader`
-za ranije probe ispitane na hardveru i njihova ograničenja.
+Oscilator od 25 MHz referencija je za nominalni USB PLL od 48 MHz.
+Vremenska analiza nakon usmjeravanja, frekvencija PLL-a i integritet
+signala zasebni su zahtjevi. Uspješan USB rad ne dokazuje električnu
+usklađenost niti kvalificira prijavljeno napajanje banke EA od 3,3 V.
 
 JTAG i konfiguracija
 --------------------
@@ -172,20 +167,23 @@ Pločica ima i šest JTAG kontaktnih pločica na prednjoj strani. Odgovarajući
 konektor nije pouzdano identificiran; ne pretpostavljajte standardni razmak
 od 0,1 inča ni SOP/SC70 otisak samo prema fotografijama. Prije lemljenja
 adaptera provjerite točne dimenzije, redoslijed pinova, mehaničko
-učvršćenje i GND. Pogledajte :doc:`../../user-guide/bootloader`
-za ispitani Tigard postupak i :doc:`../../troubleshooting`
+učvršćenje i GND. Pogledajte :doc:`hardware-test-preflight`
+za provjere Tigarda i :doc:`../../troubleshooting`
 za obvezni postupak oporavka hladnim pokretanjem.
 
-Konfiguracijski flash i stanje razvoja
+Konfiguracijski flash i kvalifikacija
 --------------------------------------
 
-SPI flash ispitivane pločice vratio je JEDEC ID ``1f 42 16`` (AT25QL321,
-4 MiB). Postojeći dijagnostički alat projekta može čitati flash bez upisa;
-izvorna slika spremljena je u dijelovima od 64 KiB.
-Integrirani SERV primarni bitstream provjeren je u oba trajna načina
-pokretanja. JTAG učitavanje u SRAM ostaje privremeno; puni USB
-zapis sekundarne slike još nije provjeren na hardveru. Nemojte
-primjenjivati ULX4M raspored flasha ili naredbe za oporavak na ULX5M.
+V005 koristi SPI flash AT25QL321 (JEDEC ``1f 42 16``, 4 MiB).
+Priložena primarna SERV slika počinje na ``0x000000``, a USB runtime
+na ``0x201000``. Nemojte primjenjivati ULX4M raspored flasha ili naredbe
+za oporavak na ULX5M.
+
+Trajno SPI pokretanje, DFU putem BTN2 i USB DETACH iz runtimea funkcionalno
+su provjereni na jednoj pločici V005. Vođena instalacija na prazan flash
+i oporavak nakon prekinutog upisa još nisu kvalificirani; to nije
+kvalifikacija za proizvodnju. Pogledajte :doc:`serv-bootloader` za postupke
+i `izvješće o kvalifikaciji USB-a <https://github.com/gojimmypi-test/Hazard3-Doom/blob/3795fae3f24e29ff2ca8818082dff576e1792148/bootloader-serv/ULX5M-USB-RELIABILITY-20261230.md>`_ za opseg i ograničenja ispitivanja.
 
 Izvori i provjera revizija
 --------------------------
@@ -206,24 +204,8 @@ ponovno su provjerene prema proizvođačevu DS1001 iz **rujna 2026.**
 Za aktualne granice slijedite poveznicu na proizvođačev dokument umjesto
 da pretpostavite kako je lokalna kopija najnovija.
 
-Trenutni status SERV bootloadera
---------------------------------
-
-Priložena **primarna SERV FWTF-RUNTIME slika sa sjemenom 160** i USB
-runtime instalirani su na ``0x000000`` odnosno ``0x201000``. Dana 30. prosinca
-2026. jedna pločica V005 sa zatvorenim JP1, izravnim USB-om i odspojenim
-Saleaeom uspješno je
-izvršila 11 uzastopnih hladnih pokretanja runtimea, jedan sat USB GETSTATE
-upita u svakom načinu, 100 usporedbi poravnatih očitanja flasha od 32 bajta i 10
-nadziranih prijelaza iz runtimea u DFU. Nije prijavljen nijedan neuspjeli
-prijenos. Pogledajte `izvješće o pouzdanosti USB-a od 30. prosinca
-<https://github.com/gojimmypi-test/Hazard3-Doom/blob/761e2c89ebdf8a9a09824aa825a8b0bdb585cf9f/bootloader-serv/ULX5M-USB-RELIABILITY-20261230.md>`_ za točne slike, uvjete i ograničenja.
-Ispitivanje samo čitanjem na jednoj pločici ne predstavlja kvalifikaciju
-za proizvodnju. Identitet kabela i odspajanje ostale dodatne opreme nisu
-zabilježeni; frekvencija i zaključavanje PLL-a te električno resetiranje
-nisu neovisno kvalificirani. Cjelovita vođena instalacija na prazan flash i oporavak
-nakon prekinutog upisa još nisu kvalificirani.
-Za aktualne postupke pogledajte :doc:`serv-bootloader`.
+Tehničke reference
+------------------
 
 .. toctree::
    :maxdepth: 1
@@ -232,12 +214,6 @@ Za aktualne postupke pogledajte :doc:`serv-bootloader`.
    blank-evidence
    hardware-test-preflight
    por-probe
-
-Povijesni zapisi ispitivanja (dijelom na engleskom)
----------------------------------------------------
-
-.. toctree::
-   :maxdepth: 1
 
    bringup
    multiboot-v72

@@ -30,6 +30,11 @@ board revision before applying them to another unit.
 Operating modes quick reference
 -------------------------------
 
+.. figure:: ../../images/sw-settings.png
+   :alt: ULX5M-GS V005 SW1 switches
+
+   ULX5M-GS V005 SW1 switches.
+
 For the packaged seed-160 SERV primary and USB runtime installed on V005:
 
 .. list-table::
@@ -174,14 +179,14 @@ the board. Do not bypass current limits or inject an unverified voltage.
 Then use a known-good, appropriately rated 5 V power source and measure VBUS
 to GND at a documented safe test point. Do not infer a successful repair from
 LEDs alone. This power problem is independent of USB enumeration and the
-experimental SERV endpoint-zero data-path diagnostics below.
+USB data-path diagnostics.
 
 See :doc:`../../troubleshooting` for the symptom-oriented checklist.
 
 USB-C connection
 ----------------
 
-The experimental USB device implementation uses these EA pins:
+The USB device uses these EA pins:
 
 .. list-table:: USB pins used by the ULX5M-GS port
    :header-rows: 1
@@ -198,21 +203,12 @@ The experimental USB device implementation uses these EA pins:
      - Shares bank EA and its VDDIO
    * - USB attach control
      - ``IO_EA_A2``
-     - Controls the attach pull-up in the current USB probe
+     - Controls the USB attach pull-up
 
-The board's 25 MHz oscillator is the reference for the experimental USB PLL.
-One earlier probe produced approximately 47.9167 MHz for a nominal 48 MHz USB
-clock. The PLL configuration, routed Fmax, USB clock accuracy, and signal
-integrity are separate issues: a timing PASS does not prove USB signaling
-compliance or reliable enumeration.
-
-In October 2026, a JTAG/SRAM-loaded USB probe enumerated on Windows. Later
-SERV-based endpoint-zero work also enumerated, but repeated USB descriptor
-requests could intermittently fail after prior successful requests. The cause
-has not been isolated to the SERV core, USB RTL, timing, or hardware voltages.
-Do not present intermittent USB transactions as evidence that 3.3 V VDD_EA is
-safe or that it caused the failures. See :doc:`../../user-guide/bootloader`
-for the earlier hardware-tested probe and its limitations.
+The board's 25 MHz oscillator is the reference for the nominal 48 MHz
+USB PLL. Routing timing, PLL frequency and signal integrity are separate
+requirements. Successful USB operation does not establish electrical
+compliance or qualify the reported 3.3 V EA supply.
 
 JTAG and configuration
 ----------------------
@@ -234,7 +230,7 @@ The board also has six front-side JTAG pads. Their mating connector has not
 been positively identified; do not assume a standard 0.1-inch or SOP/SC70
 footprint from photos alone. Verify the exact pad dimensions, pin order,
 mechanical retention, and GND before soldering an adapter. See
-:doc:`../../user-guide/bootloader` for the tested Tigard sequence and
+:doc:`hardware-test-preflight` for Tigard setup and
 :doc:`../../troubleshooting` for the required cold-start recovery procedure.
 
 SW1 hardware boot selection (V005)
@@ -290,46 +286,23 @@ boot. BTN2 cannot recover an invalid primary configuration at flash offset
 startup fails. This is a V005 schematic mapping; check other board revisions.
 
 Cologne Chip DS1001, Table 3.1, defines ``0x0`` as SPI-active CPOL=0/CPHA=0
-and ``0xC`` as JTAG. See :doc:`bringup` for the current SERV boot test status.
+and ``0xC`` as JTAG.
 
-Configuration flash and development status
-------------------------------------------
+Configuration flash and qualification
+-------------------------------------
 
-The tested board's SPI flash returned JEDEC ID ``1f 42 16`` (AT25QL321,
-4 MiB). Two full factory backups were independently verified. On October 26,
-2026 the SERV v50 seed-7 SPI-primary image was programmed into flash offset
-``0x000000`` through the guarded v55 installer. Seven 64 KiB blocks and the
-entire 4 MiB flash were verified after writing; the v41 secondary image at
-``0x201000`` was preserved. That v55 test verified flash installation, not
-secondary takeover. On October 28, an isolated v72c primary (not SERV/DFU)
-was installed at ``0x000000..0x00ffff``. With SW1 OFF/OFF and BTN2 released,
-its registered runtime configuration command successfully started the v41
-walking-LED application at ``0x201000``. This is physical proof of SPI-active
-secondary takeover, **not** qualification of a combined BTN2/DFU bootloader.
-See :doc:`multiboot-v72` and :doc:`bringup`. Do not apply ULX4M flash layouts
-or recovery commands to ULX5M.
+The V005 uses an AT25QL321 SPI flash (JEDEC ``1f 42 16``, 4 MiB).
+The packaged SERV primary starts at ``0x000000`` and the USB runtime
+at ``0x201000``. Do not use ULX4M flash layouts or recovery commands.
 
-The packaged **seed-160 FWTF-RUNTIME SERV primary** and USB runtime
-are installed at ``0x000000`` and ``0x201000``, respectively. On December 30,
-2026, one V005 board with JP1 closed, direct USB and Saleae disconnected passed
-11 consecutive cold runtime boots, one hour of USB GETSTATE polling in each
-mode, 100 aligned 32-byte flash-read comparisons, and 10 supervised runtime-to-DFU
-transitions. No transfer failures were reported. See the
-`December 30 USB reliability report
-<https://github.com/gojimmypi-test/Hazard3-Doom/blob/761e2c89ebdf8a9a09824aa825a8b0bdb585cf9f/bootloader-serv/ULX5M-USB-RELIABILITY-20261230.md>`_ for the exact images, conditions and limitations.
-This was a read-only test on one board, not production qualification.
-Other accessory disconnections and cable identity were not recorded; PLL
-frequency/lock and electrical reset behavior were not independently qualified.
-End-to-end guided blank-flash installation and interrupted-write recovery
-remain unqualified. See :doc:`serv-bootloader` for current procedures.
+Persistent SPI boot, BTN2 DFU and runtime USB DETACH are functionally
+verified on one V005 board. Guided blank-flash installation and
+interrupted-write recovery remain unqualified; this is not production
+qualification. See :doc:`serv-bootloader` for procedures and the
+`USB qualification report <https://github.com/gojimmypi-test/Hazard3-Doom/blob/3795fae3f24e29ff2ca8818082dff576e1792148/bootloader-serv/ULX5M-USB-RELIABILITY-20261230.md>`_ for test scope and limitations.
 
-Development notes and tested configurations
--------------------------------------------
-
-The development record covers SERV DFU, flash backups, BTN2
-selection, toolchain, timing and USB-port results. These are development
-checkpoints. The older v72 secondary takeover experiment remains a useful
-historical reference, not the current integrated DFU bootloader.
+Technical references
+--------------------
 
 .. toctree::
    :maxdepth: 1

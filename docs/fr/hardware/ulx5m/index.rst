@@ -33,6 +33,11 @@ la révision de la carte assemblée avant de les appliquer à une autre unité.
 Guide rapide des modes de fonctionnement
 ----------------------------------------
 
+.. figure:: ../../images/sw-settings.png
+   :alt: Interrupteurs SW1 du module ULX5M-GS V005
+
+   Interrupteurs SW1 du module ULX5M-GS V005.
+
 Pour le primaire SERV seed 160 et le runtime USB fournis, installés sur V005 :
 
 .. list-table::
@@ -121,7 +126,7 @@ ses limites.
 Connexion USB-C
 ---------------
 
-L'implémentation expérimentale de périphérique USB utilise ces broches EA :
+Le périphérique USB utilise ces broches EA :
 
 .. list-table:: Broches USB du portage ULX5M-GS
    :header-rows: 1
@@ -139,24 +144,13 @@ L'implémentation expérimentale de périphérique USB utilise ces broches EA :
      - Partage le banc EA et sa tension VDDIO
    * - Commande de connexion USB
      - ``IO_EA_A2``
-     - Commande la résistance de rappel dans la sonde USB actuelle
+     - Commande la résistance de rappel USB
 
-L'oscillateur 25 MHz de la carte sert de référence à la PLL USB expérimentale.
-Une sonde précédente produisait environ 47,9167 MHz pour une horloge USB
-nominale de 48 MHz. La configuration de la PLL, la fréquence maximale après
-routage, la précision de l'horloge USB et l'intégrité du signal sont des
-questions distinctes : réussir le contrôle de timing ne garantit ni la
-conformité des signaux USB ni une énumération fiable.
-
-En octobre 2026, une sonde USB chargée en SRAM par JTAG a été reconnue sous
-Windows. Les développements ultérieurs du point de terminaison zéro avec SERV
-s'énuméraient aussi, mais les requêtes répétées de descripteurs USB pouvaient
-échouer de manière intermittente après des succès précédents. La cause n'a
-été attribuée ni au coeur SERV, ni au RTL USB, ni au timing, ni aux tensions
-matérielles. Ces échanges intermittents ne prouvent ni que VDD_EA à 3,3 V
-est sans danger, ni que cette tension explique les erreurs. Consultez
-:doc:`../../user-guide/bootloader` pour les limites des premières sondes
-testées sur carte.
+L'oscillateur de 25 MHz sert de référence à la PLL USB nominale de 48 MHz.
+Le timing après routage, la fréquence de la PLL et l'intégrité du signal
+sont des exigences distinctes. Un fonctionnement USB réussi ne prouve pas
+la conformité électrique et ne qualifie pas l'alimentation EA annoncée
+à 3,3 V.
 
 JTAG et configuration
 ---------------------
@@ -179,19 +173,23 @@ connecteur correspondant n'a pas été identifié avec certitude ; ne supposez
 pas un pas standard de 0,1 pouce ni une empreinte SOP/SC70 à partir des
 photographies. Vérifiez les dimensions exactes, l'ordre des broches, la
 fixation mécanique et la masse avant de souder un adaptateur. Consultez
-:doc:`../../user-guide/bootloader` pour la séquence Tigard testée et
+:doc:`hardware-test-preflight` pour les contrôles Tigard et
 :doc:`../../troubleshooting` pour la récupération après démarrage à froid.
 
-Flash de configuration et état du développement
------------------------------------------------
+Flash de configuration et qualification
+---------------------------------------
 
-La flash SPI de la carte testée a renvoyé l'identifiant JEDEC ``1f 42 16``
-(AT25QL321, 4 Mio). Le diagnostic actuel du projet peut lire la flash sans
-y écrire ; l'image d'origine a été sauvegardée par blocs de 64 Kio.
-Le primaire SERV persistant a été vérifié dans les deux modes de démarrage. Un chargement JTAG en SRAM reste temporaire ; il ne remplace
-pas le primaire persistant. La programmation USB complète du secondaire
-n'a pas encore été validée sur matériel. N'appliquez pas les dispositions
-de flash ou les commandes de récupération ULX4M à l'ULX5M.
+La V005 utilise une flash SPI AT25QL321 (JEDEC ``1f 42 16``, 4 Mio).
+Le primaire SERV fourni commence à ``0x000000`` et le runtime USB à
+``0x201000``. N'appliquez pas les dispositions de flash ou les commandes
+de récupération ULX4M à l'ULX5M.
+
+Le démarrage SPI persistant, le DFU par BTN2 et USB DETACH depuis le runtime
+sont vérifiés sur une carte V005. L'installation guidée sur flash vierge
+et la récupération après interruption d'écriture restent non qualifiées ;
+ce n'est pas une qualification pour la production.
+Voir :doc:`serv-bootloader` pour les procédures et le
+`rapport de qualification USB <https://github.com/gojimmypi-test/Hazard3-Doom/blob/3795fae3f24e29ff2ca8818082dff576e1792148/bootloader-serv/ULX5M-USB-RELIABILITY-20261230.md>`_ pour le périmètre et les limites des essais.
 
 Sources et vérification des révisions
 -------------------------------------
@@ -212,24 +210,8 @@ ici ont été revérifiées dans la DS1001 du fabricant de **septembre 2026**.
 Pour les limites en vigueur, consultez le lien du fabricant plutôt que de
 supposer que la copie incluse est la dernière version.
 
-État actuel du bootloader SERV
-------------------------------
-
-Le **primaire SERV FWTF-RUNTIME seed 160** et le runtime USB fournis sont
-installés respectivement à ``0x000000`` et ``0x201000``. Le 30 décembre 2026,
-une carte V005, JP1 fermé, USB direct et Saleae débranché, a réussi 11 démarrages à
-froid consécutifs du runtime, une heure d'interrogations USB GETSTATE dans
-chaque mode, 100 comparaisons de lectures flash alignées de 32 octets et 10 transitions
-runtime vers DFU supervisées. Aucun échec de transfert n'a été signalé.
-Voir le `rapport de fiabilité USB du 30 décembre
-<https://github.com/gojimmypi-test/Hazard3-Doom/blob/761e2c89ebdf8a9a09824aa825a8b0bdb585cf9f/bootloader-serv/ULX5M-USB-RELIABILITY-20261230.md>`_ pour les images exactes, les conditions et les limites.
-Cet essai en lecture seule sur une carte ne constitue pas une qualification
-pour la production. L'identité du câble et la déconnexion des autres
-accessoires n'ont pas été consignées ; la fréquence et le verrouillage de
-la PLL et le reset électrique n'ont pas été qualifiés indépendamment.
-L'installation guidée de bout en bout sur flash vierge
-et la récupération après interruption d'écriture restent non qualifiées.
-Voir :doc:`serv-bootloader` pour les procédures actuelles.
+Références techniques
+---------------------
 
 .. toctree::
    :maxdepth: 1
@@ -238,12 +220,6 @@ Voir :doc:`serv-bootloader` pour les procédures actuelles.
    blank-evidence
    hardware-test-preflight
    por-probe
-
-Dossiers d'essais historiques (en partie en anglais)
-----------------------------------------------------
-
-.. toctree::
-   :maxdepth: 1
 
    bringup
    multiboot-v72
