@@ -395,6 +395,22 @@ Održavanje i rješavanje problema
   automatski oporavak i ne započinjite drugi upis. BTN2 zahtijeva
   ispravnu primarnu sliku.
 
+Referenca protokola za razvoj
+-----------------------------
+
+Projektni proizvođački STATUS zahtjev (``0x5D``, IN) vraća 24 bajta: četiri ASCII bajta profila i pet 32-bitnih vrijednosti u little-endian redoslijedu (faza, očekivana duljina, očekivani CRC32, broj primljenih bajtova, greška). ``FWTF`` označava profil pune slike, a ne jedinstvenu izgradnju ili sadržaj sekundarnog flasha. ``FWTN`` je ograničen; ``FWPM`` je alat za održavanje samo u SRAM-u.
+
+Za FWTF zaštićeni alat računala koristi ARM (``0x5C``), uređene DNLOAD blokove klase od 64 bajta i FINISH (``0x5E``). Faze: 0 neaktivno, 1 aktivirano, 4 provjera, 2 provjereno, 3 neuspjeh. Prihvaćanje FINISH nije dokaz provjere: zahtijevati fazu 2 bez greške i neovisno ponovno čitanje. SHA-256 potvrđuje jednakost bajtova, ne autentičnost. ``dfu-util -D`` nije zamjena za zaštićeni postupak.
+
+FWTF funkcijski DFU deskriptor navodi ``bmAttributes = 0x09``, ``wDetachTimeOut = 0``, ``wTransferSize = 64`` i ``bcdDFUVersion = 0x0110``. Vrijednosti ne vrijede za sve profile. Pogledajte izvore ispod umjesto slanja sirovih zahtjeva za upis.
+
+* `JEDEC dijagnostika samo čitanjem <https://github.com/gojimmypi-test/Hazard3-Doom/blob/75116fb6bc0b251402b62b6e0c70d1b6653994d3/bootloader/README_ULX5M_FLASH_JEDEC.md>`_
+* `Dijagnostika čitanja SPI flash sadržaja <https://github.com/gojimmypi-test/Hazard3-Doom/blob/75116fb6bc0b251402b62b6e0c70d1b6653994d3/bootloader/README_ULX5M_FLASH_DATA.md>`_
+* `JTAG sigurnosna kopija flasha i SRAM dijagnostika <https://github.com/gojimmypi-test/Hazard3-Doom/blob/75116fb6bc0b251402b62b6e0c70d1b6653994d3/bootloader/README_ULX5M_FLASH_BACKUP.md>`_
+* `Implementacija zaštićenog DFU protokola na računalu <https://github.com/gojimmypi-test/Hazard3-Doom/blob/75116fb6bc0b251402b62b6e0c70d1b6653994d3/bootloader-serv/tests/ulx5m_dfu_update.py>`_
+* `USB deskriptori primara <https://github.com/gojimmypi-test/Hazard3-Doom/blob/75116fb6bc0b251402b62b6e0c70d1b6653994d3/bootloader-serv/fw/usb_desc_ulx5m.c>`_
+* `Generiranje i kvalifikacija povratnog ROM-a runtimea <https://github.com/gojimmypi-test/Hazard3-Doom/blob/75116fb6bc0b251402b62b6e0c70d1b6653994d3/bootloader-serv/tests/ulx5m_runtime.py>`_
+
 Kvalifikacija i tehničke reference
 ----------------------------------
 

@@ -405,6 +405,22 @@ Maintenance and troubleshooting
   automatic rollback or start another write. BTN2 can enter DFU only if
   the primary is functional.
 
+Developer protocol reference
+----------------------------
+
+The project-specific vendor STATUS request (``0x5D``, IN) returns 24 bytes: a four-byte ASCII firmware profile followed by five little-endian 32-bit values (phase, expected length, expected CRC32, received byte count, error). ``FWTF`` identifies the full-image firmware profile, not a unique build or the contents of secondary flash. ``FWTN`` is restricted; ``FWPM`` is the SRAM-only maintenance writer.
+
+For FWTF, the guarded host implementation uses vendor ARM (``0x5C``), ordered 64-byte class DNLOAD blocks and vendor FINISH (``0x5E``). Phases are 0 disarmed, 1 armed, 4 verifying, 2 verified and 3 failed. FINISH acceptance alone is not verification: require phase 2 with zero error and independent readback. SHA-256 comparison establishes byte equality, not image authenticity. Ordinary ``dfu-util -D`` is not a substitute for the guarded workflow.
+
+The FWTF DFU functional descriptor advertises ``bmAttributes = 0x09``, ``wDetachTimeOut = 0``, ``wTransferSize = 64`` and ``bcdDFUVersion = 0x0110``. These values do not apply to every firmware profile. See the source references below rather than issuing raw write requests.
+
+* `JEDEC read-only diagnostic <https://github.com/gojimmypi-test/Hazard3-Doom/blob/75116fb6bc0b251402b62b6e0c70d1b6653994d3/bootloader/README_ULX5M_FLASH_JEDEC.md>`_
+* `SPI flash-content read diagnostic <https://github.com/gojimmypi-test/Hazard3-Doom/blob/75116fb6bc0b251402b62b6e0c70d1b6653994d3/bootloader/README_ULX5M_FLASH_DATA.md>`_
+* `JTAG flash backup and SRAM diagnostics <https://github.com/gojimmypi-test/Hazard3-Doom/blob/75116fb6bc0b251402b62b6e0c70d1b6653994d3/bootloader/README_ULX5M_FLASH_BACKUP.md>`_
+* `Guarded DFU protocol host implementation <https://github.com/gojimmypi-test/Hazard3-Doom/blob/75116fb6bc0b251402b62b6e0c70d1b6653994d3/bootloader-serv/tests/ulx5m_dfu_update.py>`_
+* `Primary USB descriptors <https://github.com/gojimmypi-test/Hazard3-Doom/blob/75116fb6bc0b251402b62b6e0c70d1b6653994d3/bootloader-serv/fw/usb_desc_ulx5m.c>`_
+* `Runtime return-ROM generation and qualification <https://github.com/gojimmypi-test/Hazard3-Doom/blob/75116fb6bc0b251402b62b6e0c70d1b6653994d3/bootloader-serv/tests/ulx5m_runtime.py>`_
+
 Qualification and technical references
 ---------------------------------------
 
