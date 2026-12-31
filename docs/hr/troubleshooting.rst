@@ -1,6 +1,17 @@
 Otklanjanje poteškoća
 =====================
 
+ULX5M-GS V005: JTAG, USB i flash dijagnostika
+---------------------------------------------
+
+Ako izvođenje FPGA slike, JTAG detekcija, USB ili očitanje flasha
+ne uspije, ne ponavljajte slijepo učitavanje ili upis.
+Pogledajte :doc:`hardware/ulx5m/hardware-test-preflight` za provjere,
+:doc:`hardware/ulx5m/bringup` za SRAM dijagnostiku i
+:doc:`hardware/ulx5m/serv-bootloader` za test primara, USB identifikaciju
+i zaštićene sigurnosne kopije. Za prazan flash pogledajte
+:doc:`hardware/ulx5m/blank-evidence`.
+
 Windows ``fujprog`` prijavljuje ``Cannot find JTAG cable``
 ----------------------------------------------------------
 

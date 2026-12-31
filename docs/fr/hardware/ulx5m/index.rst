@@ -161,6 +161,37 @@ résistances série de 200 ohms. Le banc de configuration/JTAG est ``WA``,
 alimenté en 1,8 V sur le schéma. Le Tigard, alimenté séparément, est configuré
 pour des E/S à 1,8 V ; laissez ``VTGT`` déconnecté et reliez les masses.
 
+.. list-table:: Brochage JTAG sur le connecteur 40 broches
+   :header-rows: 1
+
+   * - Signal JTAG
+     - GPIO Raspberry Pi
+     - Broche physique
+     - Résistance série
+   * - TDI
+     - GPIO12
+     - 32
+     - R147, 200 ohm
+   * - TDO
+     - GPIO16
+     - 36
+     - R148, 200 ohm
+   * - TCK
+     - GPIO20
+     - 38
+     - R149, 200 ohm
+   * - TMS
+     - GPIO21
+     - 40
+     - R150, 200 ohm
+   * - GND
+     - -
+     - 34 / 39
+     - -
+
+Vérifiez la continuité et la tension réelle de la carte avant de brancher
+Tigard. Ne branchez ni TRST ni un fil de reset non vérifié.
+
 .. figure:: ../../images/ulx5m-gs-jtag.png
    :alt: Schéma de configuration et JTAG ULX5M-GS V005 indiquant 1,8 V
 

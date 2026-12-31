@@ -5,6 +5,47 @@ Pour ULX5M-GS V005 uniquement. Le bootloader SERV fourni prend en charge
 USB DFU et le démarrage automatique du secondaire. Le runtime à LED
 défilantes n'est pas Doom. Avant les essais, voir :doc:`hardware-test-preflight`.
 
+Première utilisation
+--------------------
+
+* Sur une carte avec le couple fourni déjà installé, suivre
+  :doc:`index` et le démarrage normal ci-dessous. Le fonctionnement
+  USB normal ne nécessite ni Tigard ni chaîne de compilation FPGA.
+* Si le primaire manque, une installation ou récupération distincte
+  autorisée avec Tigard est nécessaire. L'installation guidée sur flash
+  vierge n'est pas encore qualifiée de bout en bout.
+* Obtenir le dépôt et ses sous-modules épinglés selon
+  :doc:`../../getting-started/quick-start`. Les images fournies ne
+  nécessitent pas de compilation.
+* Pour le développement Hazard3 sans sortie vidéo, voir les
+  `scripts de build ULX5M <https://github.com/gojimmypi-test/Hazard3-Doom/blob/f958b26d1672f7715f26b3132e63868e3d0ca43b/scripts/README.md#build-scripts>`_.
+  Il s'agit d'une cible applicative distincte du runtime fourni.
+
+Configuration de l'hôte
+-----------------------
+
+Installer Python 3, PyUSB et un backend libusb compatible. Sous Ubuntu
+natif, installer ``python3-usb``, ``libusb-1.0-0`` et ``usbutils``,
+puis configurer les permissions USB. Inspecter les descripteurs :
+
+.. code-block:: bash
+
+   sudo apt install python3-usb libusb-1.0-0 usbutils
+   lsusb -v -d 1d50:614b
+
+Sous Windows, installer PyUSB pour Python natif (également utilisé par WSL1) :
+
+.. code-block:: powershell
+
+   py -3 -m pip install pyusb
+   py -3 -c "import usb.core"
+
+Conserver ``bin/libusb-1.0.dll`` dans le dépôt. Utiliser un pilote USB
+compatible pour l'interface DFU ULX5M et ``bin/usbview.exe`` pour vérifier
+le descripteur réel, plutôt que le nom Windows mis en cache. Pour Tigard
+sous Windows, l'interface 1 utilise libusbK pour JTAG ; l'interface 0
+conserve le pilote FTDI UART. Ne pas modifier les autres interfaces.
+
 Bootloader et runtime fournis
 -----------------------------
 
@@ -51,6 +92,35 @@ Pour le démarrage SPI autonome, couper le courant, débrancher physiquement
 Tigard, Saleae et les autres sondes, puis attendre dix secondes avec toutes
 les LED éteintes. Alimenter uniquement par USB natif.
 
+Organisation de la flash et identification USB
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+La flash AT25QL321 de 4 Mio possède des secteurs d'effacement de 4 Kio
+et des pages d'écriture de 256 octets.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Plage flash (inclusive)
+     - Utilisation
+   * - ``0x000000..0x07FFFF``
+     - Bootloader primaire (512 Kio)
+   * - ``0x080000..0x200FFF``
+     - Réservée ; conserver tout le contenu
+   * - ``0x201000..0x3FFFFF``
+     - Image secondaire (2093056 octets au maximum)
+
+Il s'agit de protections d'adresses logicielles, non de protections
+matérielles en écriture. L'outil de mise à jour du secondaire ne permet
+pas de choisir une adresse flash arbitraire. Le primaire utilise le
+processeur SERV RV32I, pas le processeur applicatif Hazard3.
+
+Le primaire et le runtime partagent VID:PID ``1D50:614B``, mais utilisent
+respectivement les protocoles d'interface DFU 2 et 1. La révision ``0002``
+identifie le primaire, ``0100`` le runtime et ``0003`` l'image FWPM réservée
+à la SRAM. Le profil STATUS du primaire actuel est ``FWTF``, et non un
+numéro de version ou une empreinte unique.
+
 Démarrage normal
 ~~~~~~~~~~~~~~~~
 
@@ -59,6 +129,15 @@ Placer SW1 sur OFF/OFF, attendre dix secondes avec toutes les LED éteintes,
 puis connecter le câble USB du module sans appuyer sur BTN2.
 Avec le runtime fourni, les LED défilent ; la révision USB est ``0100``
 et GETSTATE 0 (appIDLE).
+
+Un primaire non réclamé peut apparaître brièvement en révision
+``0002`` avant le runtime (fenêtre de réclamation d'environ 11 secondes).
+Pour maintenir le primaire détecté en DFU, utiliser la commande
+``claim`` du script ; elle vérifie dfuIDLE sans écrire la flash.
+
+.. code-block:: bash
+
+   python3 scripts/factory-install-ulx5m-bootloader.py claim
 
 Entrer en mode DFU avec BTN2
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -80,6 +159,12 @@ D7 seule ne prouve pas la communication USB. Si l'état attendu est absent,
 arrêter sans programmer la flash. Pour revenir au runtime, redémarrer
 à froid sans BTN2.
 
+Pendant l'exécution du primaire, D7 indique l'activité, D6 le
+verrouillage PLL, D5 la sélection mémorisée, D4 le mode DFU, D3 le mode
+normal, D2 l'état instantané de BTN2 et D0/D1 l'état du firmware.
+D3 ne prouve pas l'exécution du secondaire et D6 ne mesure pas la fréquence
+PLL. Appuyer sur BTN2 après la sélection au démarrage n'active pas DFU.
+
 Entrer en mode DFU uniquement par USB
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -98,6 +183,19 @@ maintient le primaire en ``dfuIDLE``. WSL appelle Python natif Windows.
 Le primaire reste en DFU après claim ; redémarrer à froid sans BTN2 avant
 chaque nouvel essai. Le blinky minimal exige la récupération par BTN2,
 car il ne permet pas le retour DFU par USB seul.
+
+Sous Windows PowerShell natif, utiliser ``py -3`` au lieu de ``python3`` :
+
+.. code-block:: powershell
+
+   py -3 .\scripts\factory-install-ulx5m-bootloader.py enter-dfu --verbose
+   if ($LASTEXITCODE -ne 0) { throw "DFU entry failed" }
+   Start-Sleep -Seconds 20
+   py -3 .\scripts\factory-install-ulx5m-bootloader.py claim
+
+Un simple ``dfu-util -e`` ne réclame pas le primaire, qui peut revenir
+au runtime. Ne pas utiliser ``dfu-util -D`` ni les procédures de téléchargement
+WebUSB ULX4M pour programmer le secondaire ULX5M.
 
 Installation protégée du bootloader et du runtime
 -------------------------------------------------
@@ -197,6 +295,40 @@ compilation et les copier hors de ce dossier avant tout nettoyage. En cas
 d'échec, arrêter : aucune nouvelle tentative ni restauration automatique
 n'est effectuée par l'installateur. La récupération exige une analyse et
 une autorisation séparées. Ne pas utiliser Python -O.
+
+Essai SRAM volatile
+~~~~~~~~~~~~~~~~~~~
+
+Pour un essai du primaire JTAG/USB sans écriture, utiliser :
+
+.. code-block:: bash
+
+   python3 scripts/factory-install-ulx5m-bootloader.py test-primary
+
+L'essai guidé sélectionne SW1 ON/ON, alimente ULX5M avant Tigard, vérifie
+l'IDCODE JTAG ``0x20000001`` et charge le primaire uniquement en SRAM.
+Maintenir BTN2 avant le chargement jusqu'à D4 allumée et D7 clignotante.
+Suivre les invites ; la réclamation USB et son maintien vérifient
+l'exécution. Revenir au démarrage SPI hors tension, sondes débranchées et
+SW1 OFF/OFF. Le chargement SRAM n'est pas une installation persistante.
+
+Mise à jour du secondaire uniquement
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Si un primaire compatible est déjà installé, ne pas le remplacer pour
+mettre à jour le runtime. Après le contrôle hors ligne et avec des
+sauvegardes vérifiées, utiliser l'étape protégée :
+
+.. code-block:: bash
+
+   python3 scripts/factory-install-ulx5m-bootloader.py install-secondary && \
+       python3 scripts/factory-install-ulx5m-bootloader.py test-return
+
+La première opération exige une autorisation liée à l'empreinte et une
+vérification intégrale de la flash. Exécuter la seconde uniquement après
+une mise à jour réussie ; elle laisse la carte en DFU primaire.
+Pour revenir au runtime, démarrer à froid sans BTN2. La mise à jour
+ne résiste pas à une interruption d'alimentation.
 
 Amorçage hybride sur flash effacée
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

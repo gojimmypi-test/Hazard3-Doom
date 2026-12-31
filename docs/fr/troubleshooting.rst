@@ -1,6 +1,17 @@
 Dépannage
 =========
 
+ULX5M-GS V005 : diagnostic JTAG, USB et flash
+---------------------------------------------
+
+Si l'exécution du FPGA, la détection JTAG, l'USB ou la lecture flash
+échoue, ne pas répéter aveuglément le chargement ou l'écriture.
+Voir :doc:`hardware/ulx5m/hardware-test-preflight` pour les contrôles,
+:doc:`hardware/ulx5m/bringup` pour les diagnostics SRAM et
+:doc:`hardware/ulx5m/serv-bootloader` pour le test du primaire,
+l'identification USB et les sauvegardes protégées.
+Pour la flash vierge, voir :doc:`hardware/ulx5m/blank-evidence`.
+
 Windows ``fujprog`` signale ``Cannot find JTAG cable``
 ------------------------------------------------------
 

@@ -219,6 +219,37 @@ resistors. The configuration/JTAG bank is ``WA``, shown with a 1.8 V supply in
 the schematic. The separately powered Tigard is configured for 1.8 V I/O;
 leave Tigard ``VTGT`` disconnected and share GND with the board.
 
+.. list-table:: JTAG wiring on the 40-pin header
+   :header-rows: 1
+
+   * - JTAG signal
+     - Raspberry Pi GPIO
+     - Physical pin
+     - Series resistor
+   * - TDI
+     - GPIO12
+     - 32
+     - R147, 200 ohm
+   * - TDO
+     - GPIO16
+     - 36
+     - R148, 200 ohm
+   * - TCK
+     - GPIO20
+     - 38
+     - R149, 200 ohm
+   * - TMS
+     - GPIO21
+     - 40
+     - R150, 200 ohm
+   * - GND
+     - -
+     - 34 / 39
+     - -
+
+Verify continuity and the actual board I/O voltage before attaching Tigard.
+Do not connect TRST or an unverified reset lead.
+
 .. figure:: ../../images/ulx5m-gs-jtag.png
    :alt: ULX5M-GS V005 configuration and JTAG schematic showing 1.8 V supply
 

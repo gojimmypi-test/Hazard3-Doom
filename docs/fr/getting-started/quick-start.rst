@@ -1,6 +1,13 @@
 Démarrage rapide depuis les sources
 ====================================
 
+.. important:: ULX5M-GS V005
+
+   Pour utiliser le bootloader SERV et le runtime à LED fournis, suivre
+   :doc:`../hardware/ulx5m/index` et :doc:`../hardware/ulx5m/serv-bootloader`.
+   Les procédures ULX3S/ULX4M ci-dessous ne s'appliquent pas à l'ULX5M.
+
+
 .. note::
 
    Pour exécuter Hazard3-Doom avant d'installer les chaînes de développement

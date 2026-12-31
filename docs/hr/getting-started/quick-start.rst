@@ -1,6 +1,13 @@
 Brzi početak iz izvornog koda
 =============================
 
+.. important:: ULX5M-GS V005
+
+   Za priloženi SERV bootloader i runtime s LED uzorkom slijedite
+   :doc:`../hardware/ulx5m/index` i :doc:`../hardware/ulx5m/serv-bootloader`.
+   Postupci za ULX3S/ULX4M u nastavku ne vrijede za ULX5M.
+
+
 .. note::
 
    Ako želite pokrenuti Hazard3-Doom prije instalacije FPGA i RISC-V razvojnih

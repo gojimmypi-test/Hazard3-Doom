@@ -156,6 +156,37 @@ otpornicima od 200 oma. Konfiguracijska/JTAG banka ``WA`` na shemi ima
 napajanje od 1,8 V. Tigard s odvojenim napajanjem konfiguriran je za
 1,8 V I/O; ``VTGT`` ostavite odspojen i spojite zajednički GND.
 
+.. list-table:: JTAG pinovi na 40-pinskom konektoru
+   :header-rows: 1
+
+   * - JTAG signal
+     - Raspberry Pi GPIO
+     - Fizički pin
+     - Serijski otpornik
+   * - TDI
+     - GPIO12
+     - 32
+     - R147, 200 oma
+   * - TDO
+     - GPIO16
+     - 36
+     - R148, 200 oma
+   * - TCK
+     - GPIO20
+     - 38
+     - R149, 200 oma
+   * - TMS
+     - GPIO21
+     - 40
+     - R150, 200 oma
+   * - GND
+     - -
+     - 34 / 39
+     - -
+
+Prije priključivanja Tigarda provjerite kontinuitet i stvarni napon
+pločice. Ne spajajte TRST ni neprovjereni reset vod.
+
 .. figure:: ../../images/ulx5m-gs-jtag.png
    :alt: ULX5M-GS V005 konfiguracijska i JTAG shema s napajanjem od 1,8 V
 

@@ -5,6 +5,46 @@ Samo za ULX5M-GS V005. Priloženi SERV bootloader podržava USB DFU i
 automatsko pokretanje sekundarne slike. Runtime s pomičnim LED uzorkom
 nije Doom. Prije ispitivanja pogledajte :doc:`hardware-test-preflight`.
 
+Prva uporaba
+-------------
+
+* Na pločici s već instaliranim priloženim parom slijedite
+  :doc:`index` i postupak normalnog pokretanja u nastavku. Za normalni
+  USB rad nisu potrebni Tigard ni FPGA razvojni alati.
+* Ako primarna slika nedostaje, potrebna je zasebno odobrena instalacija
+  ili oporavak putem Tigarda. Vođena instalacija na prazan flash još
+  nije cjelovito kvalificirana.
+* Preuzmite repozitorij i njegove prikvačene podmodule prema
+  :doc:`../../getting-started/quick-start`. Priložene slike ne treba graditi.
+* Za razvoj Hazard3 bez videoprikaza pogledajte
+  `ULX5M skripte za izgradnju <https://github.com/gojimmypi-test/Hazard3-Doom/blob/f958b26d1672f7715f26b3132e63868e3d0ca43b/scripts/README.md#build-scripts>`_.
+  To je aplikacijska ciljna konfiguracija odvojena od priloženog runtimea.
+
+Priprema računala
+-----------------
+
+Instalirajte Python 3, PyUSB i kompatibilni libusb. U izvornom Ubuntuu
+instalirajte ``python3-usb``, ``libusb-1.0-0`` i ``usbutils``, pa
+postavite USB dozvole. Pregledajte deskriptore:
+
+.. code-block:: bash
+
+   sudo apt install python3-usb libusb-1.0-0 usbutils
+   lsusb -v -d 1d50:614b
+
+U Windowsu instalirajte PyUSB za izvorni Python (koristi ga i WSL1):
+
+.. code-block:: powershell
+
+   py -3 -m pip install pyusb
+   py -3 -c "import usb.core"
+
+Zadržite ``bin/libusb-1.0.dll`` u repozitoriju. Koristite kompatibilni
+USB upravljački program za ULX5M DFU sučelje i ``bin/usbview.exe`` za
+provjeru stvarnog deskriptora, ne predmemoriranog naziva u Windowsu.
+Za Tigard u Windowsu sučelje 1 koristi libusbK za JTAG, a sučelje 0
+zadržava FTDI UART upravljački program. Ne mijenjajte druga sučelja.
+
 Priloženi bootloader i runtime
 ------------------------------
 
@@ -50,6 +90,34 @@ pokretanje isključite napajanje i fizički odspojite Tigard, Saleae i ostale
 sonde. Pričekajte deset sekundi dok su sve LED diode ugašene. Koristite
 samo izvorni USB priključak modula.
 
+Raspored flasha i USB identifikacija
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+AT25QL321 flash od 4 MiB ima sektore brisanja od 4 KiB i stranice
+pisanja od 256 bajtova.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Raspon flasha (uključivo)
+     - Namjena
+   * - ``0x000000..0x07FFFF``
+     - Primarni bootloader (512 KiB)
+   * - ``0x080000..0x200FFF``
+     - Rezervirano; sačuvati sav sadržaj
+   * - ``0x201000..0x3FFFFF``
+     - Sekundarna slika (najviše 2093056 bajtova)
+
+To su softverske granice adresa, a ne hardverska zaštita od upisa.
+Alat za ažuriranje sekundarne slike ne omogućuje proizvoljne flash
+adrese. Primarna slika koristi SERV RV32I jezgru, a ne aplikacijsku
+Hazard3 jezgru.
+
+Primar i runtime dijele VID:PID ``1D50:614B``, ali koriste protokole
+DFU sučelja 2 odnosno 1. Revizija ``0002`` označava primar, ``0100``
+runtime, a ``0003`` FWPM namijenjen samo SRAM-u. STATUS profil trenutnog
+primara je ``FWTF``, a ne jedinstvena verzija ili kontrolna vrijednost.
+
 Normalno pokretanje
 ~~~~~~~~~~~~~~~~~~~
 
@@ -58,6 +126,15 @@ Postavite SW1 na OFF/OFF, pričekajte deset sekundi dok su sve LED diode
 ugašene, zatim spojite USB kabel modula bez pritiskanja BTN2.
 Uz priloženi runtime očekuje se pomični LED uzorak, USB revizija
 ``0100`` i GETSTATE 0 (appIDLE).
+
+Nezadržani primar može se nakratko pojaviti kao revizija ``0002``
+prije runtimea (prozor za USB zahtjev oko 11 sekundi). Za zadržavanje
+enumeriranog primara u DFU-u koristite naredbu ``claim``; ona provjerava
+dfuIDLE bez upisa u flash.
+
+.. code-block:: bash
+
+   python3 scripts/factory-install-ulx5m-bootloader.py claim
 
 Ulazak u DFU pomoću BTN2
 ~~~~~~~~~~~~~~~~~~~~~~~~
@@ -79,6 +156,12 @@ Samo D7 ne dokazuje USB komunikaciju. Ako očekivano stanje izostane,
 zaustavite postupak bez upisa u flash. Za povratak u runtime hladno
 pokrenite pločicu bez BTN2.
 
+Dok primar radi, D7 pokazuje aktivnost, D6 zaključavanje PLL-a,
+D5 zapamćeni odabir načina rada, D4 DFU, D3 normalni način rada,
+D2 trenutačno stanje BTN2, a D0/D1 stanje firmwarea. D3 ne dokazuje
+izvođenje sekundarne slike, a D6 ne mjeri frekvenciju PLL-a.
+Pritisak BTN2 nakon odabira načina pri pokretanju ne uključuje DFU.
+
 Ulazak u DFU samo putem USB-a
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -96,6 +179,19 @@ ponovno otkriva reviziju ``0002`` na istom fizičkom USB priključku i zadržava
 primar u ``dfuIDLE``. WSL interno koristi izvorni Windows Python. Primar
 ostaje u DFU nakon claim; prije novog testa hladno pokrenuti bez BTN2.
 Minimalni blinky ne podržava povratak u DFU samo putem USB-a; koristiti BTN2.
+
+U izvornom Windows PowerShellu koristite ``py -3`` umjesto ``python3``:
+
+.. code-block:: powershell
+
+   py -3 .\scripts\factory-install-ulx5m-bootloader.py enter-dfu --verbose
+   if ($LASTEXITCODE -ne 0) { throw "DFU entry failed" }
+   Start-Sleep -Seconds 20
+   py -3 .\scripts\factory-install-ulx5m-bootloader.py claim
+
+Sama naredba ``dfu-util -e`` ne zadržava primar, koji se može vratiti u
+runtime. Ne koristite ``dfu-util -D`` niti ULX4M WebUSB postupke
+za upis sekundarne ULX5M slike.
 
 Zaštićena instalacija bootloadera i runtimea
 --------------------------------------------
@@ -189,6 +285,39 @@ i ``factory-secondary-*`` u istom direktoriju kompilacije te ih kopirati
 izvan njega prije čišćenja. Kod pogreške stati; instalacijski
 program ne ponavlja pisanje niti automatski vraća sadržaj. Oporavak
 zahtijeva zasebnu analizu i odobrenje. Ne koristiti Python -O.
+
+Privremeni SRAM test
+~~~~~~~~~~~~~~~~~~~~
+
+Za JTAG/USB test primara bez upisa koristite:
+
+.. code-block:: bash
+
+   python3 scripts/factory-install-ulx5m-bootloader.py test-primary
+
+Vođeni test odabire SW1 ON/ON, uključuje ULX5M prije Tigarda, provjerava
+JTAG IDCODE ``0x20000001`` i učitava primar samo u SRAM. Držite BTN2
+prije učitavanja dok D4 ne zasvijetli i D7 ne treperi. Slijedite upute
+skripte; USB zahtjev i zadržavanje potvrđuju izvođenje. Za povratak na
+SPI pokretanje uklonite napajanje i sonde te postavite SW1 OFF/OFF.
+Učitavanje u SRAM nije trajna instalacija.
+
+Ažuriranje samo sekundarne slike
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Ako je kompatibilni primar već instaliran, ne mijenjajte ga radi
+ažuriranja runtimea. Nakon izvanmrežne provjere i s provjerenim
+sigurnosnim kopijama koristite zaštićeni korak:
+
+.. code-block:: bash
+
+   python3 scripts/factory-install-ulx5m-bootloader.py install-secondary && \
+       python3 scripts/factory-install-ulx5m-bootloader.py test-return
+
+Prva operacija zahtijeva odobrenje vezano uz kontrolnu vrijednost i
+provjeru cijelog flasha. Drugu izvršite samo nakon uspješnog upisa;
+ostavlja pločicu u primarnom DFU načinu. Za povratak u runtime izvedite
+hladno pokretanje bez BTN2. Ažuriranje nije otporno na prekid napajanja.
 
 Hibridno pokretanje s obrisanog flasha
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
