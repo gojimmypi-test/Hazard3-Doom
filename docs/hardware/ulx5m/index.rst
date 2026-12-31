@@ -27,6 +27,52 @@ board revision before applying them to another unit.
    without reviewing the V005 schematic and every peripheral attached to EA.
    A signal-level shifter alone cannot fix an out-of-range **VDD_EA supply**.
 
+Operating modes quick reference
+-------------------------------
+
+.. figure:: ../../images/sw-settings.png
+   :alt: ULX5M-GS V005 SW1 switches
+
+   ULX5M-GS V005 SW1 switches.
+
+For the packaged seed-160 SERV primary and USB runtime installed on V005:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Operating mode
+     - SW1
+     - BTN2 at startup
+     - Expected result
+   * - JTAG development
+     - ON/ON
+     - Application dependent
+     - External programmer (e.g. Tigard); no automatic SPI boot.
+   * - Normal user mode
+     - OFF/OFF
+     - Released
+     - Secondary application; walking LEDs with the reference runtime.
+       USB revision 0100, GETSTATE 0 (appIDLE).
+   * - DFU bootloader mode
+     - OFF/OFF
+     - Held before power-on
+     - Primary remains active; USB revision 0002, GETSTATE 2 (dfuIDLE).
+
+Keep JP1 (POR_EN) closed for the current qualified startup procedure.
+Change SW1 only with power removed. For normal or DFU cold boot, disconnect
+Tigard, Saleae and other test wiring, wait ten seconds with all LEDs dark,
+and use native module USB only. For DFU, release BTN2 after D4 lights and D7 blinks.
+After release, D0/D1/D4/D5/D6 are on, D2/D3 off and D7 blinks.
+Both USB modes use VID:PID 1D50:614B; verify the revision and state, not
+just the LEDs. Return to normal mode by cold booting with BTN2 released.
+
+SW1 selects the hardware configuration source; BTN2 selects firmware
+behavior. BTN2 recovery requires a working primary, not a working secondary.
+JTAG can load a temporary DFU primary into SRAM; the FWPM maintenance image
+is SRAM-only and must never be installed in flash. The USB runtime supports
+DETACH to the primary; the minimal blinky secondary does not.
+See :doc:`serv-bootloader` for startup and guarded programming procedures.
+
 GPIO stress-test research
 -------------------------
 
@@ -133,14 +179,14 @@ the board. Do not bypass current limits or inject an unverified voltage.
 Then use a known-good, appropriately rated 5 V power source and measure VBUS
 to GND at a documented safe test point. Do not infer a successful repair from
 LEDs alone. This power problem is independent of USB enumeration and the
-experimental SERV endpoint-zero data-path diagnostics below.
+USB data-path diagnostics.
 
 See :doc:`../../troubleshooting` for the symptom-oriented checklist.
 
 USB-C connection
 ----------------
 
-The experimental USB device implementation uses these EA pins:
+The USB device uses these EA pins:
 
 .. list-table:: USB pins used by the ULX5M-GS port
    :header-rows: 1
@@ -157,21 +203,12 @@ The experimental USB device implementation uses these EA pins:
      - Shares bank EA and its VDDIO
    * - USB attach control
      - ``IO_EA_A2``
-     - Controls the attach pull-up in the current USB probe
+     - Controls the USB attach pull-up
 
-The board's 25 MHz oscillator is the reference for the experimental USB PLL.
-One earlier probe produced approximately 47.9167 MHz for a nominal 48 MHz USB
-clock. The PLL configuration, routed Fmax, USB clock accuracy, and signal
-integrity are separate issues: a timing PASS does not prove USB signaling
-compliance or reliable enumeration.
-
-In October 2026, a JTAG/SRAM-loaded USB probe enumerated on Windows. Later
-SERV-based endpoint-zero work also enumerated, but repeated USB descriptor
-requests could intermittently fail after prior successful requests. The cause
-has not been isolated to the SERV core, USB RTL, timing, or hardware voltages.
-Do not present intermittent USB transactions as evidence that 3.3 V VDD_EA is
-safe or that it caused the failures. See :doc:`../../user-guide/bootloader`
-for the earlier hardware-tested probe and its limitations.
+The board's 25 MHz oscillator is the reference for the nominal 48 MHz
+USB PLL. Routing timing, PLL frequency and signal integrity are separate
+requirements. Successful USB operation does not establish electrical
+compliance or qualify the reported 3.3 V EA supply.
 
 JTAG and configuration
 ----------------------
@@ -181,6 +218,43 @@ The V005 schematic routes the GateMate JTAG signals through the Raspberry Pi
 resistors. The configuration/JTAG bank is ``WA``, shown with a 1.8 V supply in
 the schematic. The separately powered Tigard is configured for 1.8 V I/O;
 leave Tigard ``VTGT`` disconnected and share GND with the board.
+
+The V005 ``config.kicad_sch`` and ``cm4-gpio.kicad_sch`` route JTAG through the same Raspberry Pi header positions as ULX4M-LD. R147-R150 are marked populated in the schematic. Some CM5 carriers default to a 3.3 V GPIO reference; verify and set compatible 1.8 V signaling before connecting. Never drive the 1.8 V JTAG bank at 3.3 V.
+
+GateMate DS1001 section 3.4.1 explains that global reset restores JTAG and configuration-bank takeover as user I/O removes it. The packaged primary and FWPM decode with ``GPIO.BANK_CFG 1``; a dead TAP after configuration is consistent with takeover, but all-ones scans alone do not distinguish it from power or wiring faults. A TMS TAP reset is not a global reset. Stop on a failed scan or load and require a clean power-up before another authorized session.
+
+On the V005 schematic (``docs/ulx5m-gs.pdf``, sheet 5, 2025-06-24), D1 (green, U6/U7) latches high CFG_DONE and D2 (red, U8) latches low CFG_FAILED_N. Both NAND latches share active-low RST_N. Identify OD1/OD2 by color and circuit, separately from fabric LEDs. Both can retain events from different times; DS1001 Table 3.3 discounts short failure pulses and cautions about CFG_DONE in user mode. LED history alone cannot qualify a transfer or diagnose supply, strap or backfeed faults.
+
+.. list-table:: JTAG wiring on the 40-pin header
+   :header-rows: 1
+
+   * - JTAG signal
+     - Raspberry Pi GPIO
+     - Physical pin
+     - Series resistor
+   * - TDI
+     - GPIO12
+     - 32
+     - R147, 200 ohm
+   * - TDO
+     - GPIO16
+     - 36
+     - R148, 200 ohm
+   * - TCK
+     - GPIO20
+     - 38
+     - R149, 200 ohm
+   * - TMS
+     - GPIO21
+     - 40
+     - R150, 200 ohm
+   * - GND
+     - -
+     - 34 / 39
+     - -
+
+Verify continuity and the actual board I/O voltage before attaching Tigard.
+Do not connect TRST or an unverified reset lead.
 
 .. figure:: ../../images/ulx5m-gs-jtag.png
    :alt: ULX5M-GS V005 configuration and JTAG schematic showing 1.8 V supply
@@ -193,7 +267,7 @@ The board also has six front-side JTAG pads. Their mating connector has not
 been positively identified; do not assume a standard 0.1-inch or SOP/SC70
 footprint from photos alone. Verify the exact pad dimensions, pin order,
 mechanical retention, and GND before soldering an adapter. See
-:doc:`../../user-guide/bootloader` for the tested Tigard sequence and
+:doc:`hardware-test-preflight` for Tigard setup and
 :doc:`../../troubleshooting` for the required cold-start recovery procedure.
 
 SW1 hardware boot selection (V005)
@@ -240,6 +314,16 @@ V005 board measured both ``CFG_MD2`` and ``CFG_MD3`` near 1.8 V with SW1 ON/ON.
 
    **ULX5M-GS SW1 Set to ON/ON**
 
+.. figure:: ../../images/ULX5M-GS-SW1-schematic-detail.png
+   :alt: Configuration switch SW1 schematic detail.
+
+   Configuration switch SW1 schematic detail.
+
+.. figure:: ../../images/ULX5M-GS-config-set1.png
+   :alt: GateMate configuration-mode reference table.
+
+   GateMate configuration-mode reference table.
+
 Set both switches with FPGA power removed. Power-cycle the FPGA to sample
 ``CFG_MD[3:0]``; do not change SW1 while powered. ``BTN2`` is a separate,
 latched **firmware** choice after the primary FPGA configuration loads:
@@ -249,42 +333,23 @@ boot. BTN2 cannot recover an invalid primary configuration at flash offset
 startup fails. This is a V005 schematic mapping; check other board revisions.
 
 Cologne Chip DS1001, Table 3.1, defines ``0x0`` as SPI-active CPOL=0/CPHA=0
-and ``0xC`` as JTAG. See :doc:`bringup` for the current SERV boot test status.
+and ``0xC`` as JTAG.
 
-Configuration flash and development status
-------------------------------------------
+Configuration flash and qualification
+-------------------------------------
 
-The tested board's SPI flash returned JEDEC ID ``1f 42 16`` (AT25QL321,
-4 MiB). Two full factory backups were independently verified. On October 26,
-2026 the SERV v50 seed-7 SPI-primary image was programmed into flash offset
-``0x000000`` through the guarded v55 installer. Seven 64 KiB blocks and the
-entire 4 MiB flash were verified after writing; the v41 secondary image at
-``0x201000`` was preserved. That v55 test verified flash installation, not
-secondary takeover. On October 28, an isolated v72c primary (not SERV/DFU)
-was installed at ``0x000000..0x00ffff``. With SW1 OFF/OFF and BTN2 released,
-its registered runtime configuration command successfully started the v41
-walking-LED application at ``0x201000``. This is physical proof of SPI-active
-secondary takeover, **not** qualification of a combined BTN2/DFU bootloader.
-See :doc:`multiboot-v72` and :doc:`bringup`. Do not apply ULX4M flash layouts
-or recovery commands to ULX5M.
+The V005 uses an AT25QL321 SPI flash (JEDEC ``1f 42 16``, 4 MiB).
+The packaged SERV primary starts at ``0x000000`` and the USB runtime
+at ``0x201000``. Do not use ULX4M flash layouts or recovery commands.
 
-The integrated **seed-160 SERV primary** has been verified
-persistently from SPI flash in both BTN2-selected USB DFU and autonomous
-secondary-boot modes. The normal path starts the walking-LED secondary at
-``0x201000``; the DFU path enumerates ``1D50:614B`` and reads the installed
-secondary back with a matching SHA-256. The experimental full-image ``FWTF``
-primary also enumerated and verified the secondary while running from JTAG
-SRAM, but its physical erase/program path remains **unqualified**. See
-:doc:`serv-bootloader` for the current technical guide and safety limits.
+Persistent SPI boot, BTN2 DFU and runtime USB DETACH are functionally
+verified on one V005 board. Guided blank-flash installation and
+interrupted-write recovery remain unqualified; this is not production
+qualification. See :doc:`serv-bootloader` for procedures and the
+`USB qualification report <https://github.com/gojimmypi-test/Hazard3-Doom/blob/3795fae3f24e29ff2ca8818082dff576e1792148/bootloader-serv/ULX5M-USB-RELIABILITY-20261230.md>`_ for test scope and limitations.
 
-Development notes and tested configurations
--------------------------------------------
-
-The development record covers SERV DFU, flash backups, BTN2
-selection, toolchain, timing and USB-port results. These are development
-checkpoints. The older v72 secondary takeover experiment remains a useful
-historical reference; the integrated seed-160 primary now passes both
-persistent startup modes. Full-image USB flash writing is still experimental.
+Technical references
+--------------------
 
 .. toctree::
    :maxdepth: 1
@@ -305,6 +370,10 @@ Sources and revision checks
 * `Cologne Chip DS1001, GateMate FPGA datasheet
   <https://colognechip.com/docs/ds1001-gatemate1-datasheet-latest.pdf>`_ -
   September 2026; Tables 4.1 and 4.5 (supply and GPIO limits).
+* `GateMate toolchain quickstart
+  <https://colognechip.com/programmable-logic/gatemate/gatemate-toolchain-quickstart/>`_
+* `Cologne Chip UG1001, section 7.6
+  <https://www.colognechip.com/docs/ug1001-gatemate1-primitives-library-latest.pdf>`_
 * `Cologne Chip UG1003, 3.3 V peripheral interface guide
   <https://www.colognechip.com/docs/ug1003-gatemate1-level-shifting-latest.pdf>`_
   - August 2025; Section 1 and the interfacing examples.

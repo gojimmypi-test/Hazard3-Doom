@@ -13,9 +13,22 @@ Rad DFU bootloadera i oporavak
    ili oporavku pločice čiji je trajni bootloader nestao, oštećen ili poznato
    nekompatibilan.
 
-Ova stranica opisuje USB DFU bootloader na razini pločice za ULX3S i ULX4M-LD.
+Ova stranica opisuje USB DFU rad pločica ULX3S, ULX4M-LD i ULX5M-GS V005.
 Normalan DFU rad namjerno je odvojen od rijetkog postupka zamjene i oporavka
 bootloadera.
+
+ULX5M-GS V005
+-------------
+
+Priloženi SERV bootloader podržava trajni USB DFU i automatsko pokretanje
+sekundarne slike. Za SW1, BTN2, JP1, LED diode i USB identifikaciju
+pogledajte :doc:`../hardware/ulx5m/index`. Za pokretanje, USB DETACH,
+zaštićenu instalaciju i oporavak pogledajte
+:doc:`../hardware/ulx5m/serv-bootloader`.
+
+Nemojte primjenjivati ULX4M raspored flasha ili naredbe za oporavak na
+ULX5M. Priloženi runtime s pomičnim LED uzorkom je dijagnostička
+aplikacija, a ne Doom.
 
 Nemojte miješati ove tri komponente
 -----------------------------------

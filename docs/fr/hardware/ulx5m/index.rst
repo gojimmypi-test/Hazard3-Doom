@@ -30,6 +30,56 @@ la révision de la carte assemblée avant de les appliquer à une autre unité.
    connectés à EA. Un convertisseur de niveaux sur les signaux ne suffit pas
    à corriger une **alimentation VDD_EA** hors spécification.
 
+Guide rapide des modes de fonctionnement
+----------------------------------------
+
+.. figure:: ../../images/sw-settings.png
+   :alt: Interrupteurs SW1 du module ULX5M-GS V005
+
+   Interrupteurs SW1 du module ULX5M-GS V005.
+
+Pour le primaire SERV seed 160 et le runtime USB fournis, installés sur V005 :
+
+.. list-table::
+   :header-rows: 1
+
+   * - Mode
+     - SW1
+     - BTN2 au démarrage
+     - Résultat attendu
+   * - Développement JTAG
+     - ON/ON
+     - Selon l'application
+     - Programmateur externe (p. ex. Tigard), sans démarrage SPI automatique.
+   * - Mode utilisateur normal
+     - OFF/OFF
+     - Relâché
+     - Application secondaire ; LED défilantes avec le runtime de référence.
+       Révision USB 0100, GETSTATE 0 (appIDLE).
+   * - Mode bootloader DFU
+     - OFF/OFF
+     - Maintenu avant la mise sous tension
+     - Le primaire reste actif ; révision USB 0002, GETSTATE 2 (dfuIDLE).
+
+Gardez JP1 (POR_EN) fermé pour la procédure de démarrage validée.
+Modifiez SW1 uniquement hors tension. Pour un démarrage normal ou DFU à froid,
+débranchez Tigard, Saleae et les autres sondes, attendez dix secondes avec
+toutes les LED éteintes et utilisez uniquement l'USB natif du module.
+En DFU, relâchez BTN2 lorsque D4 s'allume et D7 clignote.
+Ensuite D0/D1/D4/D5/D6 sont allumées, D2/D3 éteintes et D7 clignote.
+Les deux modes USB utilisent VID:PID 1D50:614B ; vérifiez la révision et
+l'état, pas seulement les LED. Pour revenir au mode normal, redémarrez à
+froid sans appuyer sur BTN2.
+
+SW1 choisit la source de configuration matérielle ; BTN2 choisit le
+comportement du firmware. La récupération par BTN2 exige un primaire
+fonctionnel, mais pas de secondaire fonctionnel. JTAG permet de charger
+un primaire DFU temporaire en SRAM ; le programme de maintenance FWPM
+est réservé à la SRAM et ne doit jamais être installé en flash.
+Le runtime USB permet DETACH vers le primaire ; le secondaire blinky
+minimal ne le permet pas. Voir :doc:`serv-bootloader` pour les procédures
+de démarrage et de programmation protégées.
+
 Domaines de tension GPIO et éléments de preuve
 -----------------------------------------------
 
@@ -76,7 +126,7 @@ ses limites.
 Connexion USB-C
 ---------------
 
-L'implémentation expérimentale de périphérique USB utilise ces broches EA :
+Le périphérique USB utilise ces broches EA :
 
 .. list-table:: Broches USB du portage ULX5M-GS
    :header-rows: 1
@@ -94,24 +144,13 @@ L'implémentation expérimentale de périphérique USB utilise ces broches EA :
      - Partage le banc EA et sa tension VDDIO
    * - Commande de connexion USB
      - ``IO_EA_A2``
-     - Commande la résistance de rappel dans la sonde USB actuelle
+     - Commande la résistance de rappel USB
 
-L'oscillateur 25 MHz de la carte sert de référence à la PLL USB expérimentale.
-Une sonde précédente produisait environ 47,9167 MHz pour une horloge USB
-nominale de 48 MHz. La configuration de la PLL, la fréquence maximale après
-routage, la précision de l'horloge USB et l'intégrité du signal sont des
-questions distinctes : réussir le contrôle de timing ne garantit ni la
-conformité des signaux USB ni une énumération fiable.
-
-En octobre 2026, une sonde USB chargée en SRAM par JTAG a été reconnue sous
-Windows. Les développements ultérieurs du point de terminaison zéro avec SERV
-s'énuméraient aussi, mais les requêtes répétées de descripteurs USB pouvaient
-échouer de manière intermittente après des succès précédents. La cause n'a
-été attribuée ni au coeur SERV, ni au RTL USB, ni au timing, ni aux tensions
-matérielles. Ces échanges intermittents ne prouvent ni que VDD_EA à 3,3 V
-est sans danger, ni que cette tension explique les erreurs. Consultez
-:doc:`../../user-guide/bootloader` pour les limites des premières sondes
-testées sur carte.
+L'oscillateur de 25 MHz sert de référence à la PLL USB nominale de 48 MHz.
+Le timing après routage, la fréquence de la PLL et l'intégrité du signal
+sont des exigences distinctes. Un fonctionnement USB réussi ne prouve pas
+la conformité électrique et ne qualifie pas l'alimentation EA annoncée
+à 3,3 V.
 
 JTAG et configuration
 ---------------------
@@ -121,6 +160,43 @@ Le schéma V005 relie les signaux JTAG du GateMate au connecteur Raspberry Pi
 résistances série de 200 ohms. Le banc de configuration/JTAG est ``WA``,
 alimenté en 1,8 V sur le schéma. Le Tigard, alimenté séparément, est configuré
 pour des E/S à 1,8 V ; laissez ``VTGT`` déconnecté et reliez les masses.
+
+Les schémas V005 ``config.kicad_sch`` et ``cm4-gpio.kicad_sch`` routent le JTAG aux mêmes positions du connecteur Raspberry Pi que sur ULX4M-LD. R147-R150 sont indiquées comme montées. Certains supports CM5 utilisent par défaut une référence GPIO de 3,3 V ; vérifier et régler la signalisation compatible à 1,8 V avant le raccordement. Ne jamais piloter la banque JTAG de 1,8 V à 3,3 V.
+
+La section 3.4.1 de DS1001 explique que la réinitialisation globale rétablit le JTAG et que la réaffectation de la banque de configuration aux E/S utilisateur le désactive. Le primaire fourni et FWPM se décodent avec ``GPIO.BANK_CFG 1``. Un TAP inaccessible après configuration est compatible avec cette réaffectation, mais une lecture de bits tous à un ne permet pas de la distinguer d'un défaut d'alimentation ou de câblage. Une réinitialisation TAP par TMS n'est pas une réinitialisation globale. Arrêter en cas d'échec et exiger une remise sous tension complète avant une nouvelle session autorisée.
+
+Sur le schéma V005 (``docs/ulx5m-gs.pdf``, feuille 5, 2025-06-24), D1 (verte, U6/U7) mémorise CFG_DONE haut et D2 (rouge, U8) mémorise CFG_FAILED_N bas. Les deux bascules NAND partagent RST_N actif à l'état bas. Identifier OD1/OD2 par couleur et circuit, séparément des LED utilisateur. Elles peuvent mémoriser des événements distincts ; le tableau 3.3 de DS1001 écarte les impulsions d'échec courtes et met en garde sur CFG_DONE en mode utilisateur. L'historique des LED ne suffit pas à valider un transfert ni à diagnostiquer l'alimentation, les straps ou une alimentation parasite.
+
+.. list-table:: Brochage JTAG sur le connecteur 40 broches
+   :header-rows: 1
+
+   * - Signal JTAG
+     - GPIO Raspberry Pi
+     - Broche physique
+     - Résistance série
+   * - TDI
+     - GPIO12
+     - 32
+     - R147, 200 ohm
+   * - TDO
+     - GPIO16
+     - 36
+     - R148, 200 ohm
+   * - TCK
+     - GPIO20
+     - 38
+     - R149, 200 ohm
+   * - TMS
+     - GPIO21
+     - 40
+     - R150, 200 ohm
+   * - GND
+     - -
+     - 34 / 39
+     - -
+
+Vérifiez la continuité et la tension réelle de la carte avant de brancher
+Tigard. Ne branchez ni TRST ni un fil de reset non vérifié.
 
 .. figure:: ../../images/ulx5m-gs-jtag.png
    :alt: Schéma de configuration et JTAG ULX5M-GS V005 indiquant 1,8 V
@@ -134,19 +210,38 @@ connecteur correspondant n'a pas été identifié avec certitude ; ne supposez
 pas un pas standard de 0,1 pouce ni une empreinte SOP/SC70 à partir des
 photographies. Vérifiez les dimensions exactes, l'ordre des broches, la
 fixation mécanique et la masse avant de souder un adaptateur. Consultez
-:doc:`../../user-guide/bootloader` pour la séquence Tigard testée et
+:doc:`hardware-test-preflight` pour les contrôles Tigard et
 :doc:`../../troubleshooting` pour la récupération après démarrage à froid.
 
-Flash de configuration et état du développement
------------------------------------------------
+.. figure:: ../../images/ULX5M-GS-SW1-ON-ON.png
+   :alt: SW1 en position ON/ON.
 
-La flash SPI de la carte testée a renvoyé l'identifiant JEDEC ``1f 42 16``
-(AT25QL321, 4 Mio). Le diagnostic actuel du projet peut lire la flash sans
-y écrire ; l'image d'origine a été sauvegardée par blocs de 64 Kio.
-Le primaire SERV persistant a été vérifié dans les deux modes de démarrage. Un chargement JTAG en SRAM reste temporaire ; il ne remplace
-pas le primaire persistant. La programmation USB complète du secondaire
-n'a pas encore été validée sur matériel. N'appliquez pas les dispositions
-de flash ou les commandes de récupération ULX4M à l'ULX5M.
+   SW1 en position ON/ON.
+
+.. figure:: ../../images/ULX5M-GS-SW1-schematic-detail.png
+   :alt: Détail du schéma de configuration SW1.
+
+   Détail du schéma de configuration SW1.
+
+.. figure:: ../../images/ULX5M-GS-config-set1.png
+   :alt: Table de référence des modes de configuration GateMate.
+
+   Table de référence des modes de configuration GateMate.
+
+Flash de configuration et qualification
+---------------------------------------
+
+La V005 utilise une flash SPI AT25QL321 (JEDEC ``1f 42 16``, 4 Mio).
+Le primaire SERV fourni commence à ``0x000000`` et le runtime USB à
+``0x201000``. N'appliquez pas les dispositions de flash ou les commandes
+de récupération ULX4M à l'ULX5M.
+
+Le démarrage SPI persistant, le DFU par BTN2 et USB DETACH depuis le runtime
+sont vérifiés sur une carte V005. L'installation guidée sur flash vierge
+et la récupération après interruption d'écriture restent non qualifiées ;
+ce n'est pas une qualification pour la production.
+Voir :doc:`serv-bootloader` pour les procédures et le
+`rapport de qualification USB <https://github.com/gojimmypi-test/Hazard3-Doom/blob/3795fae3f24e29ff2ca8818082dff576e1792148/bootloader-serv/ULX5M-USB-RELIABILITY-20261230.md>`_ pour le périmètre et les limites des essais.
 
 Sources et vérification des révisions
 -------------------------------------
@@ -157,6 +252,12 @@ Sources et vérification des révisions
 * `Cologne Chip DS1001, fiche technique GateMate FPGA
   <https://colognechip.com/docs/ds1001-gatemate1-datasheet-latest.pdf>`_ -
   septembre 2026 ; tableaux 4.1 et 4.5 (limites d'alimentation et des GPIO).
+* `Guide de démarrage de la chaîne GateMate
+  <https://colognechip.com/programmable-logic/gatemate/gatemate-toolchain-quickstart/>`_
+* `Cologne Chip UG1001, section 7.6
+  <https://www.colognechip.com/docs/ug1001-gatemate1-primitives-library-latest.pdf>`_
+* `Recherche sur la surtension GPIO (ne définit pas les limites de fonctionnement sûres)
+  <https://github.com/pu-cc/gm_gpio_ringosc>`_
 * `Cologne Chip UG1003, guide d'interface avec les périphériques 3,3 V
   <https://www.colognechip.com/docs/ug1003-gatemate1-level-shifting-latest.pdf>`_
   - août 2025 ; section 1 et exemples d'interface.
@@ -167,17 +268,8 @@ ici ont été revérifiées dans la DS1001 du fabricant de **septembre 2026**.
 Pour les limites en vigueur, consultez le lien du fabricant plutôt que de
 supposer que la copie incluse est la dernière version.
 
-État actuel du bootloader SERV
-------------------------------
-
-Le primaire SERV persistant seed 160 fonctionne sur la carte V005 :
-BTN2 maintenu au démarrage active USB DFU ``1D50:614B`` et BTN2 relâché
-démarre automatiquement le secondaire natif à ``0x201000``.
-Les 3 026 octets du secondaire ont été relus et vérifiés par SHA-256,
-avec ``FWTN`` (primaire persistant) et ``FWTF`` (chargé en SRAM par JTAG).
-La programmation complète par USB et le retour arrière atomique ne sont
-pas qualifiés. Consulter :doc:`serv-bootloader` pour les procédures
-d'installation, de vérification et de récupération.
+Références techniques
+---------------------
 
 .. toctree::
    :maxdepth: 1
@@ -186,12 +278,6 @@ d'installation, de vérification et de récupération.
    blank-evidence
    hardware-test-preflight
    por-probe
-
-Dossiers d'essais historiques (en partie en anglais)
-----------------------------------------------------
-
-.. toctree::
-   :maxdepth: 1
 
    bringup
    multiboot-v72

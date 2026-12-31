@@ -1,6 +1,13 @@
 Build-from-source Quick Start
 =============================
 
+.. important:: ULX5M-GS V005
+
+   For the packaged SERV bootloader and walking-LED runtime, follow
+   :doc:`../hardware/ulx5m/index` and :doc:`../hardware/ulx5m/serv-bootloader`.
+   The ULX3S/ULX4M programming procedures below do not apply to ULX5M.
+
+
 .. note::
 
    Want to run Hazard3-Doom before installing the FPGA and RISC-V development

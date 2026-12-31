@@ -12,6 +12,19 @@ označavaju commitove, a ne nužno objavu. Opisi sažimaju važne promjene; sitn
 izmjene i promjene samo prijevoda uglavnom su izostavljene. Poveznice vode na
 aktualne stranice odabrane verzije, a ne na povijesne snimke.
 
+.. _whats-new-2026-12-25:
+
+2026-12-25
+----------
+
+.. _whats-new-2026-12-25-01:
+
+Načini rada ULX5M-GS
+~~~~~~~~~~~~~~~~~~~~
+
+* **Ažurirano:** :doc:`hardware/ulx5m/index` - brzi pregled, provjera LED i
+  USB stanja te trenutno stanje kvalifikacije bootloadera.
+
 .. _whats-new-2026-12-22:
 
 2026-12-22
