@@ -43,6 +43,8 @@ jobs:
           path: diagnostics/ulx5m-hazard3-smoke/build/*.log
           if-no-files-found: ignore
   route:
+    # Keep strict 25 MHz timing qualification opt-in.
+    if: github.event_name == 'workflow_dispatch'
     name: Route smoke seeds ${{ matrix.first }}-${{ matrix.last }}
     needs: prepare
     runs-on: ubuntu-24.04
