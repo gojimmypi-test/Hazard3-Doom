@@ -169,8 +169,7 @@ int32_t doom_image_main(const hazard3_monitor_services_t* services)
     screenblocks = 10;
     detailLevel = 0;
     R_SetViewSize(screenblocks, detailLevel);
-    hazard3_console_puts(
-        "  performance mode: 50 MHz CPU, direct EBR present, high detail, view size 10\r\n");
+    hazard3_console_puts("  renderer: high detail, view size 10\r\n");
 
 #ifdef DOOM_WARP
     hazard3_console_puts("  auto-start: E1M1\r\n");
@@ -180,11 +179,11 @@ int32_t doom_image_main(const hazard3_monitor_services_t* services)
 
     frame_count = hazard3_doom_draw_frame_count();
     if (frame_count == 0u) {
-        hazard3_console_puts("Doom HDMI framebuffer milestone: FAIL\r\n");
+        hazard3_console_puts("Doom renderer milestone: FAIL\r\n");
         return 3;
     }
 
-    hazard3_console_puts("Doom interactive HDMI loop: READY\r\n");
+    hazard3_console_puts("Doom interactive loop: READY\r\n");
     hazard3_console_puts(
         "  controls: W/S or arrows move/turn, Z/C strafe, F/space fire, E use\r\n");
     hazard3_console_puts(
@@ -201,7 +200,7 @@ int32_t doom_image_main(const hazard3_monitor_services_t* services)
     interactive_elapsed = hazard3_ticks_ms() - interactive_start_ticks;
     frame_count = hazard3_doom_draw_frame_count();
 
-    hazard3_console_puts("Doom interactive HDMI loop: EXIT\r\n");
+    hazard3_console_puts("Doom interactive loop: EXIT\r\n");
     hazard3_console_puts("  interactive_frames=");
     hazard3_console_put_hex32(frame_count - interactive_start_frames);
     hazard3_console_puts(" elapsed_ms=");

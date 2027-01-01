@@ -138,7 +138,11 @@ void DG_Init(void)
 {
     uint32_t video_base = hazard3_video_base();
     uint32_t video_limit = hazard3_video_limit();
-    uint32_t status = HAZARD3_VIDEO_STATUS;
+    uint32_t status = 0u;
+    int headless = HAZARD3_VIDEO_FPGA_BUILD_ID == HAZARD3_FPGA_BUILD_ID_ULX5M_GS;
+    if (!headless) {
+        status = HAZARD3_VIDEO_STATUS;
+    }
     uint32_t front_buffer =
         (status & HAZARD3_VIDEO_STATUS_FRONT_BUFFER) != 0u ? 1u : 0u;
     uint32_t internal_buffer =
@@ -156,12 +160,17 @@ void DG_Init(void)
         (status & HAZARD3_VIDEO_STATUS_DIRECT_SUPPORTED) != 0u;
     back_buffer_index = (direct_video_available
         ? internal_buffer : front_buffer) ^ 1u;
-    video_available = video_base == HAZARD3_VIDEO_FRAMEBUFFER0_BASE
+    video_available = !headless && video_base == HAZARD3_VIDEO_FRAMEBUFFER0_BASE
         && video_limit >= video_base
         && video_limit - video_base >= HAZARD3_VIDEO_MINIMUM_RESERVE_BYTES
         && (status & HAZARD3_VIDEO_STATUS_SDRAM_READY) != 0u
         && (HAZARD3_VIDEO_HIGH_RES_ENABLED == 0u ||
             video_high_resolution_supported(status));
+
+    if (headless) {
+        hazard3_console_puts("Doom platform: ULX5M-GS headless renderer\r\n");
+        return;
+    }
 
     hazard3_console_puts(
         direct_video_available
