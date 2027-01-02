@@ -27,6 +27,13 @@ typedef struct hazard3_sd_card {
     uint32_t ocr;
 } hazard3_sd_card_t;
 
+typedef enum {
+    SD_DIAG_INFO, SD_DIAG_IDLE, SD_DIAG_CLOCKS, SD_DIAG_CMD0,
+    SD_DIAG_PROBE, SD_DIAG_SLOW, SD_DIAG_HELP
+} hazard3_sd_diag_t;
+
+/* Returns nonzero if the card/bus may have changed state. */
+int hazard3_sd_diagnostic(hazard3_sd_diag_t action);
 int hazard3_sd_init(hazard3_sd_card_t* card);
 int hazard3_sd_read_block(const hazard3_sd_card_t* card, uint32_t lba,
     uint8_t* block512);

@@ -20,7 +20,10 @@
 #ifndef HAZARD3_SD_BOOT_H
 #define HAZARD3_SD_BOOT_H
 
+#include "sd_spi.h"
+
 int hazard3_sd_boot(int launch_after_load);
 void hazard3_sd_boot_print_status(void);
+void hazard3_sd_boot_diagnostic(hazard3_sd_diag_t action);
 
 #endif

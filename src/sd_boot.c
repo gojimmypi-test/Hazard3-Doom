@@ -245,6 +245,31 @@ static int open_wad(hazard3_fat_file_t* file, const char** file_name)
     return 0;
 }
 
+static int sd_supported(void)
+{
+    uint32_t id = HAZARD3_VIDEO_FPGA_BUILD_ID;
+    return id == HAZARD3_FPGA_BUILD_ID_ULX3S ||
+        id == HAZARD3_FPGA_BUILD_ID_ULX3S_12F ||
+        id == HAZARD3_FPGA_BUILD_ID_ULX4M_LD ||
+        id == HAZARD3_FPGA_BUILD_ID_ULX5M_GS;
+}
+
+void hazard3_sd_boot_diagnostic(hazard3_sd_diag_t action)
+{
+    if (action != SD_DIAG_HELP && !sd_supported()) {
+        hazard3_console_puts("SD diagnostic: unsupported on this FPGA target\r\n");
+        return;
+    }
+    if (hazard3_sd_diagnostic(action)) {
+        /* CMD0 may reset a mounted card. Never reuse stale FAT/card state.
+         * Leave resident Doom assets and historical boot statistics alone. */
+        sd_mount_ok = 0u;
+        sd_card.initialized = 0u;
+        sd_card.high_capacity = 0u;
+        sd_card.ocr = 0u;
+    }
+}
+
 int hazard3_sd_boot(int launch_after_load)
 {
     static const char h3img_name83[11] = {
@@ -259,10 +284,7 @@ int hazard3_sd_boot(int launch_after_load)
     sd_last_wad_bytes = 0u;
     sd_last_wad_name = (const char*)0;
 
-    if (HAZARD3_VIDEO_FPGA_BUILD_ID != HAZARD3_FPGA_BUILD_ID_ULX3S &&
-        HAZARD3_VIDEO_FPGA_BUILD_ID != HAZARD3_FPGA_BUILD_ID_ULX3S_12F &&
-        HAZARD3_VIDEO_FPGA_BUILD_ID != HAZARD3_FPGA_BUILD_ID_ULX4M_LD &&
-        HAZARD3_VIDEO_FPGA_BUILD_ID != HAZARD3_FPGA_BUILD_ID_ULX5M_GS) {
+    if (!sd_supported()) {
         ++sd_boot_failures;
         hazard3_console_puts("SD boot: unsupported on this FPGA target\r\n");
         return 0;
