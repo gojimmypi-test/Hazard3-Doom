@@ -1,5 +1,17 @@
 # Opt-in SD SPI diagnostics
 
+The ULX5M-GS headless build enables these commands by default. Other
+board builds retain their existing feature set. The diagnostic profile
+omits only the HDMI I2CDriver GUI (not usable on the headless ULX5M);
+SAO/I2C serial commands remain available. The 16 KiB stack reservation
+is unchanged. To build an ULX5M monitor without the diagnostics, set
+HAZARD3_ULX5M_SD_DIAGNOSTICS=0. To build just the diagnostic monitor:
+
+```sh
+HAZARD3_MEMORY_PROFILE=32m HAZARD3_SYS_CLK_HZ=12500000 \
+HAZARD3_ULX5M_SD_DIAGNOSTICS=1 ./scripts/build.sh
+```
+
 At the resident monitor prompt, enter a complete command followed by Enter.
 
 | Command | Operation |

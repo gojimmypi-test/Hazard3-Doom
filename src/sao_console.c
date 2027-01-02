@@ -218,9 +218,14 @@ static void command_info(void)
 
 static void command_gui(void)
 {
+#if HAZARD3_ULX5M_SD_DIAGNOSTICS
+    /* ULX5M is headless. Do not retain the unused HDMI GUI in BRAM. */
+    console_puts("I2CDriver HDMI unavailable on headless ULX5M.\r\n");
+#else
     console_puts("Starting I2CDriver HDMI...\r\n");
     hazard3_i2cdriver_hdmi_run();
     console_puts("I2CDriver HDMI returned to monitor.\r\n");
+#endif
 }
 
 static void command_scan(void)
@@ -333,6 +338,7 @@ static void execute_line(char* line)
     char* argv[5];
     size_t argc = tokenize(line, argv, sizeof(argv) / sizeof(argv[0]));
 
+#if HAZARD3_ULX5M_SD_DIAGNOSTICS
     if (argc != 0u && string_equal_ci(argv[0], "sd")) {
         static const char* const names[] = {
             "info", "idle", "clocks", "cmd0", "probe", "slow"
@@ -348,6 +354,7 @@ static void execute_line(char* line)
         hazard3_sd_boot_diagnostic(SD_DIAG_HELP);
         return;
     }
+#endif
     if (argc == 2u && string_equal_ci(argv[0], "i2c")) {
         if (string_equal_ci(argv[1], "scan")) {
             command_scan();
@@ -384,7 +391,9 @@ void hazard3_sao_console_init(
 
 void hazard3_sao_console_print_help(void)
 {
+#if HAZARD3_ULX5M_SD_DIAGNOSTICS
     console_puts("  sd help                  opt-in SD SPI diagnostics\r\n");
+#endif
     console_puts("  sao info                 bridge ID/version/status\r\n");
     console_puts("  sao gui                  I2CDriver-style HDMI interface\r\n");
     console_puts("  sao recover              I2C bus recovery\r\n");

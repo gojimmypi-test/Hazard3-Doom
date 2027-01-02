@@ -24,6 +24,8 @@
 
 int hazard3_sd_boot(int launch_after_load);
 void hazard3_sd_boot_print_status(void);
+#if HAZARD3_ULX5M_SD_DIAGNOSTICS
 void hazard3_sd_boot_diagnostic(hazard3_sd_diag_t action);
+#endif
 
 #endif

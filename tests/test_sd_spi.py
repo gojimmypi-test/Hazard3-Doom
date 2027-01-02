@@ -21,7 +21,8 @@ class SDSPITests(unittest.TestCase):
                     subprocess.run(
                         [os.environ.get("CC", "cc"), "-std=c11", "-Wall",
                          "-Wextra", "-Werror", "-O2",
-                         "-DHAZARD3_SYS_CLK_HZ=12500000u", "-I.",
+                         "-DHAZARD3_SYS_CLK_HZ=12500000u",
+                         "-DHAZARD3_ULX5M_SD_DIAGNOSTICS=1", "-I.",
                          *sources, "-o", str(executable)],
                         cwd=ROOT, check=True,
                     )

@@ -59,6 +59,8 @@
 #define SD_TIMEOUT_MS      1500u
 #define SD_TOKEN_TIMEOUT_MS 500u
 
+
+#if HAZARD3_ULX5M_SD_DIAGNOSTICS
 /* Trace only the first transaction of each command in a diagnostic run.
  * Collect bytes in SRAM and print after CS is released, not between clocks.
  * The largest transaction is 7 + 16 + 4 + 1 bytes. */
@@ -126,6 +128,18 @@ static int spi_wait(void)
     return 1;
 }
 
+#else
+#define diag_active 0
+#define diag_fault 0
+#define diag_dump() ((void)0)
+static int spi_wait(void)
+{
+    while ((SD_SPI_READ(SD_STATUS) & SD_SPI_STATUS_BUSY) != 0u) {
+    }
+    return 1;
+}
+#endif
+
 static uint8_t spi_transfer(uint8_t value)
 {
     uint8_t rx;
@@ -133,10 +147,12 @@ static uint8_t spi_transfer(uint8_t value)
     SD_SPI_WRITE(SD_DATA, value);
     if (!spi_wait()) return 0xffu;
     rx = (uint8_t)SD_SPI_READ(SD_DATA);
+#if HAZARD3_ULX5M_SD_DIAGNOSTICS
     if (diag_trace && diag_count < sizeof(diag_tx)) {
         diag_tx[diag_count] = value;
         diag_rx[diag_count++] = rx;
     }
+#endif
     return rx;
 }
 
@@ -156,6 +172,7 @@ static void startup_clocks(unsigned int bytes, uint32_t divider)
 {
     SD_SPI_WRITE(SD_CTRL, SD_SPI_CS_HIGH);
     SD_SPI_WRITE(SD_CLKDIV, divider);
+#if HAZARD3_ULX5M_SD_DIAGNOSTICS
     if (diag_active) {
         if (SD_SPI_READ(SD_CLKDIV) != divider ||
             SD_SPI_READ(SD_CTRL) != SD_SPI_CS_HIGH) {
@@ -167,6 +184,7 @@ static void startup_clocks(unsigned int bytes, uint32_t divider)
         diag_command = 0;
         diag_count = 0;
     }
+#endif
     for (unsigned int i = 0; i < bytes; ++i) (void)spi_transfer(0xffu);
     diag_dump();
 }
@@ -186,6 +204,7 @@ static uint8_t command_begin(uint8_t command, uint32_t argument)
 {
     uint8_t response = 0xffu;
 
+#if HAZARD3_ULX5M_SD_DIAGNOSTICS
     if (diag_active) {
         /* CMD0, 8, 16, 41, 55, 58 have distinct low five bits. */
         uint32_t mask = 1u << (command & 31u);
@@ -195,6 +214,7 @@ static uint8_t command_begin(uint8_t command, uint32_t argument)
         diag_command = 1;
         diag_polls = 0;
     }
+#endif
     select_card();
     (void)spi_transfer(0xffu);
     (void)spi_transfer((uint8_t)(0x40u | command));
@@ -206,12 +226,16 @@ static uint8_t command_begin(uint8_t command, uint32_t argument)
 
     for (uint32_t i = 0u; i < 16u; ++i) {
         response = spi_transfer(0xffu);
+#if HAZARD3_ULX5M_SD_DIAGNOSTICS
         if (diag_active && !diag_fault) ++diag_polls;
+#endif
         if ((response & 0x80u) == 0u) {
             break;
         }
     }
+#if HAZARD3_ULX5M_SD_DIAGNOSTICS
     if (diag_active) diag_r1 = response;
+#endif
     return response;
 }
 
@@ -345,6 +369,7 @@ int hazard3_sd_init(hazard3_sd_card_t* card)
     return sd_init(card, SD_SPI_SLOW_DIV);
 }
 
+#if HAZARD3_ULX5M_SD_DIAGNOSTICS
 static void diag_frequency(uint32_t divider)
 {
     hazard3_console_puts(" divider=");
@@ -424,6 +449,8 @@ int hazard3_sd_diagnostic(hazard3_sd_diag_t action)
     diag_active = diag_trace = diag_fault = diag_command = 0;
     return 1;
 }
+
+#endif
 
 int hazard3_sd_read_block(const hazard3_sd_card_t* card, uint32_t lba,
     uint8_t* block512)

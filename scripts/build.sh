@@ -150,7 +150,13 @@ require_tool "${VERSION_REFRESH}"
 
 mkdir -p "${BUILD_DIR}"
 
-system_clock_flags=("-DHAZARD3_SYS_CLK_HZ=${system_clock_hz}u")
+sd_diagnostics="${HAZARD3_ULX5M_SD_DIAGNOSTICS:-0}"
+case "${sd_diagnostics}" in
+0|1) ;;
+*) echo "HAZARD3_ULX5M_SD_DIAGNOSTICS must be 0 or 1" >&2; exit 1 ;;
+esac
+system_clock_flags=("-DHAZARD3_SYS_CLK_HZ=${system_clock_hz}u"
+    "-DHAZARD3_ULX5M_SD_DIAGNOSTICS=${sd_diagnostics}")
 system_clock_mhz="$((system_clock_hz / 1000000))"
 if [[ "$system_clock_hz" == 12500000 ]]; then system_clock_mhz=12.5; fi
 build_date="${HAZARD3_BUILD_DATE:-$(date +%Y%m%d)}"

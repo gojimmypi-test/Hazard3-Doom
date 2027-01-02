@@ -21,12 +21,17 @@
 
 #include <stdint.h>
 
+#ifndef HAZARD3_ULX5M_SD_DIAGNOSTICS
+#define HAZARD3_ULX5M_SD_DIAGNOSTICS 0
+#endif
+
 typedef struct hazard3_sd_card {
     uint32_t initialized;
     uint32_t high_capacity;
     uint32_t ocr;
 } hazard3_sd_card_t;
 
+#if HAZARD3_ULX5M_SD_DIAGNOSTICS
 typedef enum {
     SD_DIAG_INFO, SD_DIAG_IDLE, SD_DIAG_CLOCKS, SD_DIAG_CMD0,
     SD_DIAG_PROBE, SD_DIAG_SLOW, SD_DIAG_HELP
@@ -34,6 +39,7 @@ typedef enum {
 
 /* Returns nonzero if the card/bus may have changed state. */
 int hazard3_sd_diagnostic(hazard3_sd_diag_t action);
+#endif
 int hazard3_sd_init(hazard3_sd_card_t* card);
 int hazard3_sd_read_block(const hazard3_sd_card_t* card, uint32_t lba,
     uint8_t* block512);

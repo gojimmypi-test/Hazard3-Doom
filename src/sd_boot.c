@@ -254,6 +254,7 @@ static int sd_supported(void)
         id == HAZARD3_FPGA_BUILD_ID_ULX5M_GS;
 }
 
+#if HAZARD3_ULX5M_SD_DIAGNOSTICS
 void hazard3_sd_boot_diagnostic(hazard3_sd_diag_t action)
 {
     if (action != SD_DIAG_HELP && !sd_supported()) {
@@ -269,6 +270,8 @@ void hazard3_sd_boot_diagnostic(hazard3_sd_diag_t action)
         sd_card.ocr = 0u;
     }
 }
+
+#endif
 
 int hazard3_sd_boot(int launch_after_load)
 {
