@@ -30,6 +30,9 @@ import zlib
 ROOT_DIR = pathlib.Path(__file__).resolve().parents[1]
 DOOM_DIR = ROOT_DIR / "doom"
 
+# Match direct script execution so sibling host-tool modules can be imported.
+sys.path.insert(0, str(DOOM_DIR))
+
 
 def load_script(module_name: str, filename: str):
     spec = importlib.util.spec_from_file_location(module_name, DOOM_DIR / filename)

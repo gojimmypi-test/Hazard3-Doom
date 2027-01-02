@@ -161,7 +161,7 @@ configuration. The important effective settings are:
      - This project is a machine-mode embedded system, not a protected OS target.
    * - CPU clock
      - 50 MHz nominal
-     - The wrapper passes ``CLK_MHZ=50`` to the example SoC.
+     - The wrapper passes ``CLK_HZ=50000000`` to the example SoC.
    * - Branch predictor
      - Enabled
      - Hazard3's small backward-branch predictor is synthesized.

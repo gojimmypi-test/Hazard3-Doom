@@ -27,14 +27,18 @@ DOOM_OUTPUT="${DOOM_BUILD_DIR}/hazard3-doom.h3img"
 ULX5M_SYS_CLK_MHZ="${ULX5M_SYS_CLK_MHZ:-12}"
 
 case "${ULX5M_SYS_CLK_MHZ}" in
-12|20|25)
+12|12.5|16|20|25)
     ;;
 *)
-    echo "ULX5M_SYS_CLK_MHZ must be 12, 20 or 25" >&2
+    echo "ULX5M_SYS_CLK_MHZ must be 12, 12.5, 16, 20 or 25" >&2
     exit 1
     ;;
 esac
-ULX5M_SYS_CLK_HZ="$((ULX5M_SYS_CLK_MHZ * 1000000))"
+if [[ "$ULX5M_SYS_CLK_MHZ" == 12.5 ]]; then
+    ULX5M_SYS_CLK_HZ=12500000
+else
+    ULX5M_SYS_CLK_HZ="$((ULX5M_SYS_CLK_MHZ * 1000000))"
+fi
 
 require_file()
 {

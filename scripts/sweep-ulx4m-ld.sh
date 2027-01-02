@@ -252,9 +252,9 @@ elif ! grep -Eq \
     exit 1
 fi
 if ! grep -Fq \
-    "Parameter \\CLK_MHZ = ${HAZARD3_ULX4M_SYS_CLK_MHZ}" \
+    "Parameter \\CLK_HZ = $((HAZARD3_ULX4M_SYS_CLK_MHZ * 1000000))" \
     "${SYNTH_LOG}"; then
-    echo "ULX4M-LD netlist CLK_MHZ does not match the requested system clock." >&2
+    echo "ULX4M-LD netlist CLK_HZ does not match the requested system clock." >&2
     exit 1
 fi
 

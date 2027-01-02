@@ -1,0 +1,131 @@
+name: ULX5M Hazard3 SRAM-only smoke
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - 'diagnostics/ulx5m-hazard3-smoke/**'
+      - 'third_party/Hazard3'
+      - 'scripts/check-ulx5m-por-pin.py'
+      - '.github/workflows/ulx5m-hazard3-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  prepare:
+    name: Prepare frozen ulx5m-gs-hazard3-smoke netlist
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          submodules: recursive
+      - uses: YosysHQ/setup-oss-cad-suite@v4
+        with:
+          version: '2026-12-05'
+          github-token: ${{ github.token }}
+          python-override: true
+      - name: Test sweep validation and freeze simulated, BRAM-free netlist
+        run: |
+          python3 -B diagnostics/ulx5m-hazard3-smoke/test_sweep.py
+          bash diagnostics/ulx5m-hazard3-smoke/run.sh prepare
+      - uses: actions/upload-artifact@v7
+        with:
+          name: smoke-frozen
+          path: diagnostics/ulx5m-hazard3-smoke/build/
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: smoke-prepare-failure
+          path: diagnostics/ulx5m-hazard3-smoke/build/*.log
+          if-no-files-found: ignore
+  route:
+    # Keep strict 25 MHz timing qualification opt-in.
+    if: github.event_name == 'workflow_dispatch'
+    name: Route smoke seeds ${{ matrix.first }}-${{ matrix.last }}
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include:
+          - {first: 1, last: 8}
+          - {first: 9, last: 16}
+          - {first: 17, last: 24}
+          - {first: 25, last: 32}
+          - {first: 33, last: 40}
+          - {first: 41, last: 48}
+          - {first: 49, last: 56}
+          - {first: 57, last: 64}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: YosysHQ/setup-oss-cad-suite@v4
+        with:
+          version: '2026-12-05'
+          github-token: ${{ github.token }}
+          python-override: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: smoke-frozen
+          path: diagnostics/ulx5m-hazard3-smoke/build
+      - name: Route eight seeds against frozen netlist
+        run: python3 -B diagnostics/ulx5m-hazard3-smoke/sweep.py route ${{ matrix.first }} ${{ matrix.last }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: smoke-shard-${{ matrix.first }}
+          path: diagnostics/ulx5m-hazard3-smoke/build/shard-${{ matrix.first }}/
+          if-no-files-found: error
+          retention-days: 14
+  smoke:
+    name: Qualify best 25 MHz SRAM-only candidate
+    needs: [prepare, route]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: YosysHQ/setup-oss-cad-suite@v4
+        with:
+          version: '2026-12-05'
+          github-token: ${{ github.token }}
+          python-override: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: smoke-frozen
+          path: diagnostics/ulx5m-hazard3-smoke/build
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: smoke-shard-*
+          path: diagnostics/ulx5m-hazard3-smoke/build/shards
+      - name: Rank all 64 seeds and pack best passing route
+        run: python3 -B diagnostics/ulx5m-hazard3-smoke/sweep.py summarize
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: smoke-ranked-results
+          path: diagnostics/ulx5m-hazard3-smoke/build/results.csv
+          if-no-files-found: ignore
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ulx5m-hazard3-smoke-SRAM-ONLY-${{ github.run_id }}
+          path: diagnostics/ulx5m-hazard3-smoke/build/candidate/
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: smoke-pack-failure
+          path: diagnostics/ulx5m-hazard3-smoke/build/candidate/pack.log
+          if-no-files-found: ignore

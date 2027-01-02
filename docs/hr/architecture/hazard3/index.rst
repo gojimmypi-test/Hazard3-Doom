@@ -160,7 +160,7 @@ performanse. Važne efektivne postavke su:
      - Ovaj projekt je ugrađeni machine-mode sustav, a ne cilj za zaštićeni OS.
    * - CPU takt
      - Nominalno 50 MHz
-     - Wrapper prosljeđuje ``CLK_MHZ=50`` example SoC-u.
+     - Wrapper prosljeđuje ``CLK_HZ=50000000`` example SoC-u.
    * - Prediktor grananja
      - Omogućeno
      - Sintetizira se Hazard3 mali prediktor grananja unatrag.

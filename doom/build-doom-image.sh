@@ -177,6 +177,12 @@ done
 # shellcheck disable=SC1091
 source "${SCRIPT_DIR}/doom_build_flags.sh"
 
+# Opt-in diagnostic for the verified ULX5M resident BRAM stack layout only.
+if [[ "${HAZARD3_ULX5M_STACK_DIAGNOSTIC:-0}" == 1 ]]; then
+    DOOM_COMMON_COMPILE_FLAGS+=(-DHAZARD3_ULX5M_STACK_DIAGNOSTIC=1)
+    printf 'ULX5M shared-stack diagnostic enabled\n'
+fi
+
 GCC_VERSION="$("${CC}" -dumpfullversion -dumpversion)"
 printf 'RISC-V GCC: %s\n' "${GCC_VERSION}"
 printf 'Target C runtime: %s\n' "${HAZARD3_DOOM_RUNTIME_MODE}"

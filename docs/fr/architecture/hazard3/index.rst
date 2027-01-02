@@ -169,7 +169,7 @@ performances. Les principaux réglages effectifs sont :
      - Ce projet est un système embarqué en mode machine, pas une cible d'OS protégé.
    * - Horloge CPU
      - 50 MHz nominal
-     - Le wrapper transmet ``CLK_MHZ=50`` au SoC d'exemple.
+     - Le wrapper transmet ``CLK_HZ=50000000`` au SoC d'exemple.
    * - Prédicteur de branche
      - Activé
      - Le petit prédicteur de branche arrière de Hazard3 est synthétisé.

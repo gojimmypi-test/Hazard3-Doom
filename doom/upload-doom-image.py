@@ -23,6 +23,7 @@ import pathlib
 import struct
 import sys
 import time
+from serial_payload import send_payload
 import zlib
 
 IMAGE_MAGIC_BYTES = b"H3I1"
@@ -43,6 +44,23 @@ def import_serial():
         raise RuntimeError("pyserial required: python -m pip install pyserial") from error
     return serial
 
+# Unlike pySerial flush(), this polling loop has an explicit deadline.
+# A drained host queue does not establish target acceptance.
+def drain(port, timeout=15.0):
+    deadline = time.monotonic() + timeout
+    while port.out_waiting:
+        if time.monotonic() >= deadline:
+            raise TimeoutError(f"serial drain stalled: {port.out_waiting} bytes pending")
+        time.sleep(0.02)
+
+
+# Reject short payload writes rather than silently advancing the byte count.
+def write_checked(port, data):
+    if port.write(data) != len(data):
+        raise RuntimeError("short serial write")
+
+
+# Accumulate fragmented serial responses and retain partial text on timeout.
 def read_until_any(port, markers: tuple[bytes, ...], timeout_seconds: float) -> bytes:
     deadline = time.monotonic() + timeout_seconds
     received = bytearray()
@@ -52,7 +70,7 @@ def read_until_any(port, markers: tuple[bytes, ...], timeout_seconds: float) -> 
             received.extend(chunk)
             if any(marker in received for marker in markers): return bytes(received)
         else: time.sleep(0.01)
-    raise TimeoutError("timed out waiting for loader response")
+    raise TimeoutError(f"timed out waiting for loader response; received={bytes(received)!r}")
 
 def range_is_valid(address: int, byte_count: int) -> bool:
     if address < IMAGE_BASE or address > IMAGE_LIMIT:
@@ -102,8 +120,8 @@ def main() -> int:
     if args.port is None: parser.error("--port is required unless --validate-only is used")
     serial = import_serial()
     print(f"Opening {args.port} at {args.baud}; payload={image_bytes}, CRC32=0x{crc:08x}")
-    with serial.Serial(args.port, args.baud, timeout=0.1, write_timeout=10.0) as port:
-        port.reset_input_buffer(); port.reset_output_buffer(); port.write(b"l"); port.flush()
+    with serial.Serial(args.port, args.baud, timeout=0.1, write_timeout=1.0) as port:
+        port.reset_input_buffer(); port.reset_output_buffer(); port.write(b"l"); drain(port)
         text = read_until_any(port, (READY_MARKER,), 10.0)
         sys.stdout.write(text.decode("ascii", errors="replace")); sys.stdout.flush()
         start = time.monotonic()
@@ -112,26 +130,16 @@ def main() -> int:
         # prints its summary before announcing that it is ready for payload
         # bytes.  Without this handshake, the monitor's two-byte RX FIFO can
         # overflow while it is transmitting the summary.
-        port.write(package[:HEADER_BYTES]); port.flush()
+        port.write(package[:HEADER_BYTES]); drain(port)
         response = read_until_any(port, (DATA_MARKER, ERROR_MARKER), 10.0)
         sys.stdout.write(response.decode("ascii", errors="replace")); sys.stdout.flush()
         if ERROR_MARKER in response: return 1
 
         payload = package[HEADER_BYTES:]
-        sent = 0
-        while sent < len(payload):
-            end = min(sent + args.chunk_size, len(payload))
-            port.write(payload[sent:end]); sent = end
-            print(f"\rUploading payload: {sent}/{len(payload)} ({sent*100.0/len(payload):5.1f}%)", end="")
-            sys.stdout.flush()
-        port.flush(); print()
-        wire_seconds = (HEADER_BYTES + len(payload)) * 10.0 / args.baud
-        response = read_until_any(port, (OK_MARKER, ERROR_MARKER), max(20.0, wire_seconds+20.0))
-        sys.stdout.write(response.decode("ascii", errors="replace")); sys.stdout.flush()
-        if ERROR_MARKER in response: return 1
+        send_payload(port, payload, args.chunk_size, OK_MARKER)
         print(f"Upload accepted in {time.monotonic()-start:.1f} seconds")
         if args.launch:
-            port.write(b"j"); port.flush(); deadline = time.monotonic()+args.launch_read_seconds
+            port.write(b"j"); drain(port); deadline = time.monotonic()+args.launch_read_seconds
             while time.monotonic() < deadline:
                 chunk = port.read(512)
                 if chunk: sys.stdout.write(chunk.decode("ascii", errors="replace")); sys.stdout.flush()
@@ -140,5 +148,9 @@ def main() -> int:
 
 if __name__ == "__main__":
     try: raise SystemExit(main())
+    # An interrupted transfer can leave the monitor in binary receive mode.
+    # Do not assume it is safe to send another interactive command.
+    except KeyboardInterrupt:
+        print("Transfer interrupted; target state unknown", file=sys.stderr); raise SystemExit(130)
     except (OSError, RuntimeError, TimeoutError) as error:
         print(f"error: {error}", file=sys.stderr); raise SystemExit(1)
