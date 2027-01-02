@@ -36,10 +36,10 @@ if [[ ! "${NEXTPNR_HEAP_BETA}" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
 fi
 
 case "${ULX5M_SYS_CLK_MHZ}" in
-12|16|20|25)
+12|12.5|16|20|25)
     ;;
 *)
-    echo "ULX5M_SYS_CLK_MHZ must be 12, 16, 20 or 25" >&2
+    echo "ULX5M_SYS_CLK_MHZ must be 12, 12.5, 16, 20 or 25" >&2
     exit 1
     ;;
 esac
@@ -64,6 +64,9 @@ require_file()
     fi
 }
 
+if [[ "$ULX5M_SYS_CLK_MHZ" == 12.5 && "$ALLOW_TIMING_FAILURE" != 0 ]]; then
+    echo "PLL-free diagnostic requires strict timing" >&2; exit 1
+fi
 case "${ALLOW_TIMING_FAILURE}" in
 0)
     timing_option=""
@@ -88,6 +91,20 @@ esac
 
 check_pll_frequency()
 {
+    if [[ "${ULX5M_SYS_CLK_MHZ}" == 12.5 ]]; then
+        python3 - "$1" "${BUILD_DIR}/fpga_ulx5m_gs.json" <<'PYDIV'
+import json, re, sys
+from pathlib import Path
+cells = json.loads(Path(sys.argv[2]).read_text())["modules"]["fpga_ulx5m_gs"]["cells"]
+assert not any(c["type"] in ("CC_PLL", "CC_PLL_ADV") for c in cells.values()), "PLL present"
+assert cells["system_clock_buf_u"]["type"] == "CC_BUFG", "Missing global buffer"
+log = Path(sys.argv[1]).read_text()
+assert re.search(r"constraining clock net 'divided_clk' to 12\.5[0-9]* MHz", log), "Missing 12.5 MHz constraint"
+assert re.search(r"Max frequency for clock.*PASS at 12\.5[0-9]* MHz", log), "Missing divided clock timing PASS"
+print("PLL-free clock checks PASS")
+PYDIV
+        return
+    fi
     if [[ "${ULX5M_SYS_CLK_MHZ}" != 16 ]]; then
         return 0
     fi
@@ -142,7 +159,7 @@ require_file "${HAZARD3_ROOT}/example_soc/soc/cache_tags_zero_12f.hex"
 
 # Always rebuild 16 MHz until cached artifacts have configuration provenance.
 if [[ -s "${BITSTREAM_OUTPUT}" && "${FORCE_BITSTREAM_REBUILD}" == 0 &&
-      "${ULX5M_SYS_CLK_MHZ}" != 16 ]]; then
+      "${ULX5M_SYS_CLK_MHZ}" != 16 && "${ULX5M_SYS_CLK_MHZ}" != 12.5 ]]; then
     existing_clock=""
     existing_seed=""
     existing_beta=""

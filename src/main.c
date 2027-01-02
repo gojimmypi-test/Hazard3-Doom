@@ -1675,6 +1675,32 @@ static void console_print_gpio_inputs(void)
     }
 }
 
+/* ULX5M-only recorder. Older bitstreams return zero at the marker. */
+#define DIAG_REG(offset) (*(volatile uint32_t *)(HAZARD3_VIDEO_REG_BASE + (offset)))
+static int reset_diag_available(void)
+{
+    return is_ulx5m_gs_build(HAZARD3_VIDEO_FPGA_BUILD_ID) &&
+        (DIAG_REG(0x18u) & 0xffff0000u) == 0xd1a60000u;
+}
+
+static void reset_diag_print(void)
+{
+    if (!reset_diag_available()) return;
+    uart_puts("\r\nReset recorder: flags=");
+    uart_put_hex32(DIAG_REG(0x18u) & 15u);
+    uart_puts(" boots=");
+    uart_put_hex32(DIAG_REG(0x2cu));
+    uart_puts(" faults=");
+    uart_put_hex32(DIAG_REG(0x3cu));
+    uart_puts(" mcause=");
+    uart_put_hex32(DIAG_REG(0x30u));
+    uart_puts(" mepc=");
+    uart_put_hex32(DIAG_REG(0x34u));
+    uart_puts(" mtval=");
+    uart_put_hex32(DIAG_REG(0x38u));
+    uart_puts("\r\n");
+}
+
 static void console_print_status(void)
 {
     uint32_t fpga_build_id = HAZARD3_VIDEO_FPGA_BUILD_ID;
@@ -1855,7 +1881,8 @@ static void console_print_status(void)
     uart_puts(" init_error=");
     uart_puts((ddr_status & HAZARD3_DDR_STATUS_INIT_ERROR) != 0u ? "YES" : "NO");
     uart_puts(" pll_locked=");
-    uart_puts((ddr_status & HAZARD3_DDR_STATUS_PLL_LOCKED) != 0u ? "YES" : "NO");
+    uart_puts((ddr_status & 0xffff0020u) == 0x53440020u ? "N/A" :
+        ((ddr_status & HAZARD3_DDR_STATUS_PLL_LOCKED) != 0u ? "YES" : "NO"));
     uart_puts(" user_clock_ready=");
     uart_puts((ddr_status & HAZARD3_DDR_STATUS_USER_CLOCK_READY) != 0u ?
         "YES" : "NO");
@@ -1866,6 +1893,7 @@ static void console_print_status(void)
     uart_puts(" wb_error=");
     uart_puts((ddr_status & HAZARD3_DDR_STATUS_WB_ERROR) != 0u ? "YES" : "NO");
 
+    reset_diag_print();
     doom_image_loader_print_status();
     doom_wad_loader_print_status();
 
@@ -2161,6 +2189,12 @@ void machine_trap_handler(uint32_t mcause, uint32_t mepc, uint32_t mtval)
         return;
     }
 
+    if (reset_diag_available()) {
+        DIAG_REG(0x30u) = mcause;
+        DIAG_REG(0x34u) = mepc;
+        DIAG_REG(0x38u) = mtval;
+        DIAG_REG(0x3cu) = 1u;
+    }
     ++unexpected_trap_count;
     timer_set_compare(UINT64_MAX);
     gpio_shadow = 0xffu;
@@ -2196,46 +2230,11 @@ static void console_init(void)
     uart_puts(" firmware_build_id=");
     uart_put_hex32(HAZARD3_FIRMWARE_BUILD_ID);
     uart_puts("\r\n");
-    uart_puts("UART: board serial RX / TX, 115200 8N1\r\n");
+    /* Diagnostic build: omit redundant boot prose to preserve BRAM stack.
+     * Full memory ranges and hardware status remain available via s. */
     uart_puts("CPU: ");
     uart_puts(HAZARD3_FIRMWARE_SYS_CLK_NAME);
-    uart_puts(" Hazard3, Timer: 10 ms machine interrupt\r\n");
-    if (HAZARD3_VIDEO_FPGA_BUILD_ID == HAZARD3_FPGA_BUILD_ID_ULX3S_12F ||
-        is_ulx5m_gs_build(HAZARD3_VIDEO_FPGA_BUILD_ID)) {
-        uart_puts("Doom screen: 0x20040000-0x2004F9FF external SDRAM (320x200 indexed)\r\n");
-    } else {
-        uart_puts("Internal screen: 0x00010000-0x0001F9FF (320x200 indexed)\r\n");
-    }
-    uart_puts("Board LEDs: target-specific heartbeat and timer status\r\n");
-    uart_puts("SDRAM profile: ");
-    uart_puts(HAZARD3_SDRAM_PROFILE_NAME);
-    uart_puts(", physical base=");
-    uart_put_hex32(HAZARD3_SDRAM_PHYSICAL_BASE);
-    uart_puts(", uncached diagnostics alias=");
-    uart_put_hex32(HAZARD3_SDRAM_DIAGNOSTIC_ALIAS_BASE);
-    uart_puts("\r\nDoom image: ");
-    uart_put_hex32(HAZARD3_DOOM_IMAGE_BASE);
-    uart_puts("-");
-    uart_put_hex32(HAZARD3_DOOM_IMAGE_LIMIT - 1u);
-    uart_puts("\r\nHeap: ");
-    uart_put_hex32(HAZARD3_DOOM_HEAP_BASE);
-    uart_puts("-");
-    uart_put_hex32(HAZARD3_DOOM_HEAP_LIMIT - 1u);
-    uart_puts("\r\nIWAD: ");
-    uart_put_hex32(HAZARD3_DOOM_WAD_BASE);
-    uart_puts("-");
-    uart_put_hex32(HAZARD3_DOOM_WAD_LIMIT - 1u);
-    uart_puts(", video reserve at ");
-    uart_put_hex32(HAZARD3_VIDEO_BASE);
     uart_puts("\r\n");
-    if (is_ulx5m_gs_build(HAZARD3_VIDEO_FPGA_BUILD_ID)) {
-        uart_puts("Video: ULX5M-GS phase 1 headless; DVI scanout not implemented\r\n");
-    } else if (HAZARD3_VIDEO_FPGA_BUILD_ID == HAZARD3_FPGA_BUILD_ID_ULX3S_12F) {
-        uart_puts("HDMI: 1024x600 full-panel scale, SDRAM + two-line EBR scanout\r\n");
-    } else {
-        uart_puts("HDMI: 1024x600 full-panel scale, direct block-RAM double buffer\r\n");
-    }
-    uart_puts("Doom: l=UART image, w=UART IWAD, j=launch, b=SD boot\r\n");
 }
 
 int main(void)
@@ -2248,6 +2247,8 @@ int main(void)
     timer_init();
     hazard3_sao_console_init(uart_putc, uart_puts, HAZARD3_SYS_CLK_HZ);
     console_init();
+    if (reset_diag_available()) DIAG_REG(0x2cu) = 1u;
+    reset_diag_print();
 
     uart_puts("External memory initialization: waiting up to 5 seconds...\r\n");
     if (external_memory_wait_ready(EXTERNAL_MEMORY_READY_TIMEOUT_MS)) {

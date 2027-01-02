@@ -519,9 +519,9 @@ validate_ulx4m_synthesis()
         exit 1
     fi
     if ! grep -Fq \
-        "Parameter \\CLK_MHZ = ${HAZARD3_ULX4M_SYS_CLK_MHZ}" \
+        "Parameter \\CLK_HZ = $((HAZARD3_ULX4M_SYS_CLK_MHZ * 1000000))" \
         "${SYNTH_SOURCE_LOG}"; then
-        echo "ERROR: ULX4M-LD example_soc CLK_MHZ does not match the requested system clock." >&2
+        echo "ERROR: ULX4M-LD example_soc CLK_HZ does not match the requested system clock." >&2
         exit 1
     fi
 

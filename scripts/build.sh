@@ -119,10 +119,10 @@ esac
 
 system_clock_hz="${HAZARD3_SYS_CLK_HZ:-40000000}"
 case "${system_clock_hz}" in
-12000000|16000000|20000000|25000000|40000000|50000000)
+12000000|12500000|16000000|20000000|25000000|40000000|50000000)
     ;;
 *)
-    echo "Unsupported HAZARD3_SYS_CLK_HZ: ${system_clock_hz} (use 12000000, 16000000, 20000000, 25000000, 40000000 or 50000000)" >&2
+    echo "Unsupported HAZARD3_SYS_CLK_HZ: ${system_clock_hz} (use 12000000, 12500000, 16000000, 20000000, 25000000, 40000000 or 50000000)" >&2
     exit 1
     ;;
 esac
@@ -152,6 +152,7 @@ mkdir -p "${BUILD_DIR}"
 
 system_clock_flags=("-DHAZARD3_SYS_CLK_HZ=${system_clock_hz}u")
 system_clock_mhz="$((system_clock_hz / 1000000))"
+if [[ "$system_clock_hz" == 12500000 ]]; then system_clock_mhz=12.5; fi
 build_date="${HAZARD3_BUILD_DATE:-$(date +%Y%m%d)}"
 firmware_build_flags=(
     "-DHAZARD3_FIRMWARE_MEMORY_PROFILE=\"${memory_profile}\""
