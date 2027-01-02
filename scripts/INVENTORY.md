@@ -14,7 +14,7 @@ Git source: current index (`git ls-files --cached`)
 
 Files inventoried: 132
 
-Total bytes: 1252619
+Total bytes: 1252904
 
 ## Verification
 
@@ -45,10 +45,10 @@ should be identified before a public release.
 | `build-ulx4m-ld-sweep_summary.md` | 19373 | `91a71a50363bbdd093a97ebefd94a36570a6f8a234a0c07b09ebfc5a6cb0dd5e` | REVIEW | Markdown documentation |
 | `build-ulx5m-gs-bitstream.sh` | 8443 | `ee937af50f81cfea0c310dd1b393b05a717e1831402fda27e60c9c47915771f7` | REVIEW | Shell script |
 | `build-ulx5m-gs-bootloader.sh` | 5300 | `922ce9fbf7cdea328150bf724070e2b592cc887c39b92acdd03e24c1837e3729` | REVIEW | Shell script |
-| `build-ulx5m-gs-doom.sh` | 5438 | `49ef27fe41ef89a1bdec06b6360a75b565f8ed485fc5852997cdd306991ccfcb` | REVIEW | Shell script |
+| `build-ulx5m-gs-doom.sh` | 5506 | `0dbeec22b2c380581e1a6c8c9912eae8b058a2121e5f67790c9388f3a657e697` | REVIEW | Shell script |
 | `build-ulx5m-gs-sweep_summary.md` | 15073 | `6cc010df2db46fc0e8ccd3a9275f0b600e547bdfef2f1f17c335636b10f734d3` | REVIEW | Markdown documentation |
 | `build-xpack.cmd` | 9704 | `8672fbf2aab466a9478fdc2cc93f01604659d1ad302243d82307204db43a66b3` | REVIEW | File |
-| `build.sh` | 6196 | `c9bb98a6152de725d8443c2352ae220642b885c116e572a2124f77e0054c07d1` | REVIEW | Shell script |
+| `build.sh` | 6413 | `e5426c7cdf206ab5f354428971708f41dabdf4aed3bebe26221606ae998b6187` | REVIEW | Shell script |
 | `check-elf-segments.py` | 5335 | `850ddd5aa66a33e986fe615a4243e02d19338bc12bfe60888f83fe0ae433fa7d` | REVIEW | File |
 | `check-executable.sh` | 3297 | `1317c862f081f22633d205ba10f3249e15810e3489c6948a8bb8761ca9ffae8b` | REVIEW | Shell script |
 | `check-nettype.sh` | 4540 | `f20f1011753d02d0c618baab5998c4ae6c4403cc7b2df46177ff6c5584468ef2` | REVIEW | Shell script |
